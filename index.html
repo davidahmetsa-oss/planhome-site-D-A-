@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlanHome — See your room before you buy</title>
+  <meta name="description" content="Snap your room, set a budget, and PlanHome shows what to buy, where to buy it, and who can install it.">
+  <meta name="theme-color" content="#3F4E33">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400;1,9..144,600&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://images.unsplash.com">
+  <meta property="og:title" content="PlanHome — See your room before you buy">
+  <meta property="og:description" content="Snap your room, set a budget. Get a shopping list, store links and an installer.">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1631510083755-11ecb5172d81?auto=format&fit=crop&w=1200&q=80">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" data-nav>
+  <div class="wrap nav__in">
+    <a href="#top" class="brand" aria-label="PlanHome, back to top">
+      <img src="logo.svg" alt="" width="32" height="32">
+      <span class="wordmark" translate="no">Plan<em>Home</em></span>
+    </a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="lang-picker">
+        <select aria-label="Language" data-lang-select>
+          <option value="en">🇬🇧 English</option>
+          <option value="az">🇦🇿 Azərbaycan</option>
+          <option value="tr">🇹🇷 Türkçe</option>
+          <option value="ru">🇷🇺 Русский</option>
+          <option value="de">🇩🇪 Deutsch</option>
+          <option value="fr">🇫🇷 Français</option>
+          <option value="es">🇪🇸 Español</option>
+        </select>
+      </div>
+      <a href="#how" data-i18n="nav.how">How it works</a>
+      <a href="#shops" data-i18n="nav.shops">Shops</a>
+      <a href="app.html" class="btn btn--cream btn--sm" data-i18n="nav.try">Try PlanHome</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- HERO: one strong color, one huge line, one toy to play with -->
+  <section id="top" class="hero">
+    <div class="wrap hero__grid">
+      <div class="hero__copy">
+        <p class="kicker" data-i18n="home.kicker">New · Free while in beta</p>
+        <h1 class="hero__title" data-i18n="home.hero_title">Your room.<br><em>Before</em> you<br>buy&nbsp;it.</h1>
+        <p class="hero__lead" data-i18n="home.hero_lead">Send a photo of your room, pick your country and budget. PlanHome shows what to buy, which shops near you have it, and who can install it.</p>
+        <div class="hero__ctas">
+          <a href="app.html" class="btn btn--cream" data-i18n="home.try_btn">Try PlanHome</a>
+          <a href="#how" class="link link--cream" data-i18n="home.how_link">See how it works</a>
+        </div>
+      </div>
+
+      <figure class="compare" data-compare hidden>
+        <div class="ph compare__img" data-file="images/hero-before.jpg">
+          <img src="images/hero-before.jpg" alt="Empty room with a big window and one moving box" width="800" height="447" fetchpriority="high">
+        </div>
+        <div class="ph compare__img compare__after" data-file="images/hero-after.jpg">
+          <img src="images/hero-after.jpg" alt="The same room with an olive sofa, round oak table, rug, paper lamp and a print" width="800" height="447">
+          <span class="pin pin--c" style="--x:57%;--y:6%;--d:0"><b>Paper pendant</b><i>$85</i></span>
+          <span class="pin pin--c" style="--x:77%;--y:31%;--d:1"><b>Framed print</b><i>$90</i></span>
+          <span class="pin pin--c" style="--x:60%;--y:50%;--d:2"><b>Olive sofa</b><i>$1,240</i></span>
+          <span class="pin pin--c" style="--x:55%;--y:77%;--d:3"><b>Oak table + wool rug</b><i>$420</i></span>
+        </div>
+        <span class="chip chip--l">Before</span>
+        <span class="chip chip--r">After</span>
+        <div class="compare__bar" aria-hidden="true"><span class="compare__tab">Drag me</span></div>
+        <label class="sr-only" for="cmp">Drag to compare the room before and after</label>
+        <input id="cmp" class="compare__range" type="range" min="0" max="100" value="50">
+        <figcaption>Example made with AI. Not a real customer room.</figcaption>
+      </figure>
+      <figure class="shot" data-shot>
+        <div class="ph shot__img" data-file="hero photo">
+          <img src="https://images.unsplash.com/photo-1631510083755-11ecb5172d81?auto=format&fit=crop&w=1600&q=80" alt="Living room with a green velvet sofa, colorful cushions and two abstract prints" width="1600" height="1067" fetchpriority="high">
+        </div>
+        <span class="pin" style="--x:52%;--y:72%;--d:0"><b>Green velvet sofa</b><i>$1,240</i></span>
+        <span class="pin" style="--x:58%;--y:16%;--d:1"><b>Abstract prints, set of 2</b><i>$180</i></span>
+        <span class="pin" style="--x:6%;--y:78%;--d:2"><b>Brass side table</b><i>$95</i></span>
+        <span class="shot__total">Room total <b>$1,515</b> · inside budget</span>
+        <figcaption>Example photo and prices. Not a real customer plan.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- MARQUEE -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee__track">
+      <span>Sofa</span><span>Rug</span><span>Pendant lamp</span><span>Shelves</span><span>Curtains</span><span>Desk</span><span>Bed frame</span><span>Mirror</span><span>Plants</span><span>Armchair</span>
+      <span>Sofa</span><span>Rug</span><span>Pendant lamp</span><span>Shelves</span><span>Curtains</span><span>Desk</span><span>Bed frame</span><span>Mirror</span><span>Plants</span><span>Armchair</span>
+    </div>
+  </div>
+
+
+  <!-- 3D: the logo room comes to life -->
+  <section class="build" data-build aria-labelledby="build-title">
+    <div class="wrap build__grid">
+      <div class="build__copy">
+        <p class="kicker kicker--olive" data-i18n="home.build_kicker">How a plan comes together</p>
+        <h2 id="build-title" class="h2" data-i18n="home.build_title">One photo in.<br><em>A finished room</em> out.</h2>
+        <ol class="build__list">
+          <li data-price="240"><span>Wool rug, 200 × 300 cm</span><b>$240</b></li>
+          <li data-price="690"><span>Green velvet sofa</span><b>$690</b></li>
+          <li data-price="140"><span>Round oak coffee table</span><b>$140</b></li>
+          <li data-price="75"><span>Oak wall shelf</span><b>$75</b></li>
+          <li data-price="45"><span>Plant in clay pot</span><b>$45</b></li>
+          <li data-price="60"><span>Paper pendant lamp</span><b>$60</b></li>
+        </ol>
+        <div class="build__total"><span data-i18n="home.room_total">Room total</span><b data-total>$0</b><small data-i18n="home.of_budget">of $1,500 budget</small></div>
+      </div>
+      <div class="build__stage">
+        <canvas role="img" aria-label="3D room: a rug, green sofa, coffee table, shelf, plant and lamp drop into an empty room"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATEMENT -->
+  <section class="statement wrap">
+    <p class="statement__text reveal">Most furniture is bought on a <em>guess</em>. Wrong size. Wrong color. Wrong room. Then it goes back in the box.</p>
+    <p class="statement__aside reveal">PlanHome takes the guess out. You see it in <b>your</b> room first, inside <b>your</b> budget.</p>
+  </section>
+
+
+  <!-- WHAT YOU GET: a real-looking result, so people see the product -->
+  <section class="get">
+    <div class="wrap get__grid">
+      <div class="get__copy reveal">
+        <p class="kicker kicker--olive" data-i18n="home.get_kicker">What you get</p>
+        <h2 class="h2" data-i18n="home.get_title">A shopping list made for <em>your</em> room.</h2>
+        <p class="get__lead" data-i18n="home.get_lead">Not a mood board. Real pieces, what they cost in your currency, which shops near you sell them, and who can put them up.</p>
+        <a href="app.html" class="btn btn--ink" data-i18n="nav.plan">Plan my room</a>
+      </div>
+      <div class="plan reveal" aria-label="Example PlanHome result">
+        <div class="plan__photo ph" data-file="images/hero-after.jpg"><img src="images/hero-after.jpg" alt="Example room: olive sofa, round oak table, wool rug, paper lamp and sheer curtains" width="800" height="447" loading="lazy"></div>
+        <div class="plan__body">
+          <div class="plan__head"><span>Living room · Warm minimal · Sofa kept</span><b>$860 of $1,000</b></div>
+          <div class="plan__bar" aria-hidden="true"><span style="width:86%"></span></div>
+          <ol class="plan__list">
+            <li><span class="plan__n">01</span><span class="plan__item"><b>Round oak coffee table</b><small>Centered in front of the sofa</small></span><span class="plan__price">$140</span></li>
+            <li><span class="plan__n">02</span><span class="plan__item"><b>Wool rug, 200 × 300 cm</b><small>Under the front legs of the sofa</small></span><span class="plan__price">$390</span></li>
+            <li><span class="plan__n">03</span><span class="plan__item"><b>Paper pendant lamp</b><small>Over the coffee table</small></span><span class="plan__price">$75</span></li>
+            <li><span class="plan__n">04</span><span class="plan__item"><b>Sheer linen curtains</b><small>Full height, on the big window</small></span><span class="plan__price">$255</span></li>
+          </ol>
+          <p class="plan__shops"><b>Where to buy:</b> 3 shops in your city, shown on a map.</p>
+          <p class="plan__installer"><b>Installer:</b> handyman for the curtain rail and the lamp, about 1 hour. 5 near you.</p>
+        </div>
+        <p class="plan__note">Example result with made-up prices.</p>
+      </div>
+    </div>
+  </section>
+  <!-- HOW IT WORKS: sticky stacking cards -->
+  <section id="how" class="how">
+    <div class="wrap">
+      <div class="how__head">
+        <p class="kicker kicker--olive">How it works</p>
+        <h2 class="h2">Four steps. No designer needed.</h2>
+      </div>
+      <ol class="stack">
+        <li class="stack__card" style="--i:0">
+          <div class="stack__text">
+            <span class="stack__num">01</span>
+            <h3>Snap your room</h3>
+            <p>One clear photo from the doorway is enough.</p>
+          </div>
+          <div class="ph stack__img" data-file="images/step-1-snap.jpg"><img src="images/hero-before.jpg" alt="An empty, sunny room ready to plan" loading="lazy" width="1200" height="900"></div>
+        </li>
+        <li class="stack__card stack__card--sand" style="--i:1">
+          <div class="stack__text">
+            <span class="stack__num">02</span>
+            <h3>Pick your country &amp; budget</h3>
+            <p>Choose where you live, your price range and a style. We stay inside it.</p>
+          </div>
+          <div class="stack__img mock mock--form" role="img" aria-label="The PlanHome form: country Azerbaijan, city Baku, budget 1,000 to 1,500 AZN, warm minimal style">
+            <div class="mock__card">
+              <div class="mock__row">
+                <div class="mock__field"><span>Country</span><b>Azerbaijan</b></div>
+                <div class="mock__field"><span>City</span><b>Baku</b></div>
+              </div>
+              <div class="mock__field"><span>Budget</span><b>1,000 – 1,500 AZN</b>
+                <i class="mock__range"><i style="left:22%;right:30%"></i><u style="left:22%"></u><u style="left:70%"></u></i>
+              </div>
+              <div class="mock__field"><span>Style</span>
+                <p class="mock__chips"><em class="is-on">Warm minimal</em><em>Japandi</em><em>Scandi</em><em>Modern classic</em></p>
+              </div>
+              <div class="mock__field"><span>Keep</span><b>My grey sofa and the wood floor</b></div>
+              <p class="mock__btn">Show my plan →</p>
+            </div>
+          </div>
+        </li>
+        <li class="stack__card stack__card--ink" style="--i:2">
+          <div class="stack__text">
+            <span class="stack__num">03</span>
+            <h3>Get your shopping list</h3>
+            <p>What to buy, why it fits, where it goes, and the total.</p>
+          </div>
+          <div class="ph stack__img" data-file="images/step-3-see.jpg"><img src="images/hero-after.jpg" alt="The same room, finished with an olive sofa, oak table and rug" loading="lazy" width="1200" height="900"></div>
+        </li>
+        <li class="stack__card stack__card--olive" style="--i:3">
+          <div class="stack__text">
+            <span class="stack__num">04</span>
+            <h3>Buy nearby. Get it installed.</h3>
+            <p>Shops in your country that sell each piece, on a map, and installers near you.</p>
+          </div>
+          <div class="stack__img mock mock--map" role="img" aria-label="A map of Baku with three furniture shops pinned and an installer card: furniture assembler, about 30 to 60 AZN">
+            <svg class="mock__streets" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <path d="M-10 210 C 80 190, 150 230, 240 200 S 380 150, 420 170" />
+              <path d="M60 -10 C 80 80, 60 160, 110 310" />
+              <path d="M230 -10 C 220 90, 270 160, 260 310" />
+              <path d="M-10 90 L 420 120" />
+              <path class="sea" d="M-10 260 C 90 240, 200 280, 420 250 L 420 310 L -10 310 Z" />
+            </svg>
+            <span class="mock__pin" style="left:24%;top:30%">JYSK</span>
+            <span class="mock__pin" style="left:58%;top:22%">Embawood</span>
+            <span class="mock__pin" style="left:66%;top:52%">Kontakt Home</span>
+            <div class="mock__inst">
+              <span>Who can install it</span>
+              <b>Furniture assembler</b>
+              <small>Sofa + shelf, about 30–60 AZN in Baku</small>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- SHOPS -->
+  <section id="shops" class="shops wrap" aria-labelledby="shops-title">
+    <div class="shops__head reveal">
+      <p class="kicker kicker--olive" data-i18n="home.shops_kicker">Where we send you</p>
+      <h2 id="shops-title" class="shops__title" data-i18n="home.shops_title">The shops you already know. <em>In 190 countries.</em></h2>
+      <p class="muted">For each item we point you to real shops, online markets, bazaars or second-hand sites in your city. You choose which. Our own lists for 50+ countries, and live web search for every city everywhere else.</p>
+    </div>
+    <ul class="shops__list reveal" aria-label="Some of the shops PlanHome searches">
+      <li><b>IKEA</b><span>50+ countries</span></li>
+      <li><b>JYSK</b><span>Azerbaijan · Georgia</span></li>
+      <li><b>Embawood</b><span>Azerbaijan · Georgia</span></li>
+      <li><b>Home Centre</b><span>UAE</span></li>
+      <li><b>Danube Home</b><span>UAE</span></li>
+      <li><b>İstikbal</b><span>Türkiye</span></li>
+      <li><b>Koçtaş</b><span>Türkiye</span></li>
+      <li><b>Leroy Merlin</b><span>Kazakhstan · France</span></li>
+      <li><b>Dunelm</b><span>UK</span></li>
+      <li><b>John Lewis</b><span>UK</span></li>
+      <li><b>XXXLutz</b><span>Germany</span></li>
+      <li><b>Maisons du Monde</b><span>France</span></li>
+      <li><b>Wayfair</b><span>USA</span></li>
+            <li><b>Target</b><span>USA</span></li>
+      <li><b>Trendyol</b><span>Online market · Türkiye</span></li>
+      <li><b>Birmarket</b><span>Online market · Azerbaijan</span></li>
+      <li><b>Lilo Mall</b><span>Bazaar · Tbilisi</span></li>
+      <li class="shops__more"><b>+ local shops</b><span>and markets in your city</span></li>
+    </ul>
+    <p class="shops__fine">Shop names are for finding things. We are not partners with these shops.</p>
+  </section>
+
+  <!-- TRY -->
+  <section id="try" class="try">
+    <div class="wrap try__in">
+      <p class="kicker" data-i18n="home.try_kicker">Your turn</p>
+      <h2 class="try__title reveal" data-i18n="home.try_heading">Got a room<br>that needs <em>something</em>?</h2>
+      <a href="app.html" class="try__btn reveal">
+        <span data-i18n="home.try_btn">Try PlanHome</span>
+        <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+      </a>
+      <p class="try__note" data-i18n="home.try_note">No account needed. One photo. Your country. About a minute.</p>
+    </div>
+  </section>
+
+  <!-- PARTNERS -->
+  <section id="partners" class="partners wrap">
+    <div class="partners__col reveal">
+      <p class="kicker kicker--olive">For stores</p>
+      <h3>Be the shop people buy from after they've seen it in their room.</h3>
+      <a class="link" href="mailto:[YOUR EMAIL]?subject=PlanHome%20store">Talk to us about listing →</a>
+    </div>
+    <div class="partners__col reveal">
+      <p class="kicker kicker--olive">For installers</p>
+      <h3>Get jobs from people who already know what they bought.</h3>
+      <a class="link" href="mailto:[YOUR EMAIL]?subject=PlanHome%20installer">Join as an installer →</a>
+    </div>
+  </section>
+</main>
+
+<footer class="footer wrap">
+  <a href="#top" class="brand"><img src="logo.svg" alt="" width="24" height="24"><span class="wordmark wordmark--sm">Plan<em>Home</em></span></a>
+  <span>© 2026 PlanHome.co · Photos from Unsplash</span>
+  <a class="link" href="mailto:[YOUR EMAIL]">Contact</a>
+</footer>
+
+<script type="module">
+  import { initI18n } from "./i18n.js";
+  initI18n();
+</script>
+<script src="script.js"></script>
+<script type="module" src="build3d.js"></script>
+</body>
+</html>

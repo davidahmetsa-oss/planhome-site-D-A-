@@ -1,0 +1,23 @@
+{
+  "name": "PlanHome — Room Makeover & 3D Planner",
+  "short_name": "PlanHome",
+  "description": "Snap your room, set a budget. See what to buy in 3D and in your own photo.",
+  "start_url": "/app.html",
+  "display": "standalone",
+  "background_color": "#F4F1EA",
+  "theme_color": "#3F4E33",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

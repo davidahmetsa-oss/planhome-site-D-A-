@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page Not Found — PlanHome</title>
+  <meta name="theme-color" content="#3F4E33">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400;1,9..144,600&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .notfound {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 32px 20px;
+      background: var(--cream);
+    }
+    .notfound__code {
+      font-family: var(--serif);
+      font-size: clamp(80px, 14vw, 160px);
+      line-height: 1;
+      color: var(--olive);
+      margin: 0;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+    }
+    .notfound__title {
+      font-family: var(--serif);
+      font-size: clamp(28px, 4vw, 42px);
+      margin: 12px 0 16px;
+      color: var(--ink);
+      font-weight: 400;
+    }
+    .notfound__desc {
+      font-size: 17px;
+      color: var(--muted);
+      max-width: 42ch;
+      margin: 0 0 32px;
+      line-height: 1.5;
+    }
+    .notfound__acts {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="notfound">
+    <a href="index.html" class="brand" aria-label="PlanHome home" style="margin-bottom: 24px;">
+      <img src="logo.svg" alt="" width="36" height="36">
+      <span class="wordmark" translate="no">Plan<em>Home</em></span>
+    </a>
+    <h1 class="notfound__code">404</h1>
+    <h2 class="notfound__title">Room not found.</h2>
+    <p class="notfound__desc">The page or link you're looking for doesn't exist, has moved, or was rearranged.</p>
+    <div class="notfound__acts">
+      <a href="index.html" class="btn btn--ink">Back to Home</a>
+      <a href="app.html" class="btn btn--ghost">Open Planner</a>
+    </div>
+  </div>
+</body>
+</html>
