@@ -359,13 +359,44 @@ Return ONLY JSON (no markdown):
 
 // Simple per-IP daily limit (per server instance)
 const buckets = {};
-function overLimit(req, bucket, limit) {
+function overLimit(req, bucket, limit, windowMs = 864e5) {
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "x";
   const m = (buckets[bucket] ||= new Map());
-  const now = Date.now(), hits = (m.get(ip) || []).filter(t => now - t < 864e5);
+  const now = Date.now(), hits = (m.get(ip) || []).filter(t => now - t < windowMs);
   if (hits.length >= limit) return true;
   hits.push(now); m.set(ip, hits);
   return false;
+}
+
+// ---------- 3D model cache helpers (used by api/model3d.js) ----------
+
+// Stable id for a product: shop domain + product path when we have it, else a hash
+// of the image URL. Same product = same key for every user, so one Tripo model is
+// paid for once, ever.
+function simpleHash(s) {
+  let a = 0x811c9dc5, b = 0x01000193 ^ s.length;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = ((a ^ c) * 16777619) >>> 0;
+    b = ((b + c) * 31 + i) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+
+function productKey(item) {
+  const p = item?.product;
+  if (p?.url && /^https:\/\//i.test(p.url)) {
+    try {
+      const u = new URL(p.url);
+      const path = u.pathname.replace(/\/+$/, "");
+      if (path && path !== "/")
+        return ("pk-" + u.hostname.replace(/^www\./, "") + path)
+          .replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
+    } catch { /* fall through to the image hash */ }
+  }
+  const img = item?.photo?.url || p?.image || "";
+  if (/^https:\/\//i.test(img)) return ("pk-" + simpleHash(img)).slice(0, 120);
+  return "";
 }
 
 function str(v, n) { return typeof v === "string" ? v.trim().slice(0, n) : ""; }
@@ -379,4 +410,4 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-module.exports = { country, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, STORES, maps, directory, buildItem, cleanItem, geminiJson, searchRealProduct, overLimit, str, safeJson, body, cleanCity, send };
+module.exports = { country, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, STORES, maps, directory, buildItem, cleanItem, geminiJson, searchRealProduct, overLimit, productKey, str, safeJson, body, cleanCity, send };
