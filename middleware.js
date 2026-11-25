@@ -2,7 +2,12 @@
 // On Vercel set SITE_PASSWORD (and optionally SITE_USER, default "planhome").
 // To make the site public later: delete SITE_PASSWORD on Vercel and redeploy.
 
+const PUBLIC_PATHS = new Set(["/manifest.json", "/favicon.svg", "/logo.svg", "/robots.txt"]);
+
 export default function middleware(request) {
+  const { pathname } = new URL(request.url);
+  if (PUBLIC_PATHS.has(pathname)) return; // allow manifest, icons and robots without a password
+
   const pass = process.env.SITE_PASSWORD;
   if (!pass) return; // no password set = public site
   const user = process.env.SITE_USER || "planhome";
