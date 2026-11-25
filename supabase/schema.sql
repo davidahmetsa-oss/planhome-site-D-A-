@@ -41,3 +41,28 @@ create policy "update own scans" on public.scans
 drop policy if exists "delete own scans" on public.scans;
 create policy "delete own scans" on public.scans
   for delete using (auth.uid() = user_id);
+
+-- ---------- 3D model cache (Tripo image-to-3D) ----------
+-- One generated model per product, ever (product_key is stable across users).
+-- Written ONLY by the server with the service role: RLS is on with no policies,
+-- so anon and authenticated keys can do nothing here.
+create table if not exists public.models3d (
+  product_key text primary key,
+  task_id     text,
+  status      text not null default 'pending',
+  glb_url     text,
+  error       text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.models3d enable row level security;
+
+-- Public bucket for the generated GLB files (read by the browser, written by the server).
+insert into storage.buckets (id, name, public)
+values ('room-3d-models', 'room-3d-models', true)
+on conflict (id) do nothing;
+
+drop policy if exists "public read room-3d-models" on storage.objects;
+create policy "public read room-3d-models" on storage.objects
+  for select using (bucket_id = 'room-3d-models');
