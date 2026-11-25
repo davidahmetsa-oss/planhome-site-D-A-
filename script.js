@@ -35,6 +35,9 @@ document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 // index.html#demo -> buttons open the app in demo mode (sample data)
 if (location.hash === "#demo") {
   document.querySelectorAll('a[href="app.html"]').forEach(a => (a.href = "app.html#demo"));
+  document.querySelectorAll('a[href^="app.html#sample="]').forEach(a => {
+    a.href = a.getAttribute("href").replace("app.html#", "app.html?demo=1#");
+  });
 }
 
 // Hero: show the before/after slider only when both photos exist, else the single photo

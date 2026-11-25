@@ -1,0 +1,9 @@
+{
+  "name": "planhome-co",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PlanHome.co — AI room planner with real 3D product models",
+  "dependencies": {
+    "@vercel/blob": "^2.0.0"
+  }
+}

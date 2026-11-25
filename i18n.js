@@ -178,7 +178,11 @@ const STRINGS = {
     "scan.sample_studio": "🪴 Studio",
     "d3.cam_walk": "🚶 Walk In",
     "d3.dims": "📏 Sizing",
-    "res.export_pdf": "📄 PDF Lookbook"
+    "res.export_pdf": "📄 PDF Lookbook",
+    "d3.bare": "🪑 Empty room",
+    "res.filter_all": "All items",
+    "res.filter_saved": "Saved",
+    "res.wishlist_empty": "Tap the heart on any item to save it here."
   },
   "az": {
     "nav.myrooms": "Otaqlarım",
@@ -346,7 +350,11 @@ const STRINGS = {
     "scan.sample_studio": "🪴 Studiya",
     "d3.cam_walk": "🚶 Daxil ol",
     "d3.dims": "📏 Ölçülər",
-    "res.export_pdf": "📄 PDF Buklet"
+    "res.export_pdf": "📄 PDF Buklet",
+    "d3.bare": "🪑 Boş otaq",
+    "res.filter_all": "Hamısı",
+    "res.filter_saved": "Seçilənlər",
+    "res.wishlist_empty": "Bura saxlamaq üçün istənilən məhsuldakı ürək işarəsinə toxunun."
   },
   "tr": {
     "nav.myrooms": "Odalarım",
@@ -514,7 +522,11 @@ const STRINGS = {
     "scan.sample_studio": "🪴 Stüdyo",
     "d3.cam_walk": "🚶 İçine Gir",
     "d3.dims": "📏 Ölçüler",
-    "res.export_pdf": "📄 PDF Kataloğu"
+    "res.export_pdf": "📄 PDF Kataloğu",
+    "d3.bare": "🪑 Boş oda",
+    "res.filter_all": "Tüm ürünler",
+    "res.filter_saved": "Kaydedilenler",
+    "res.wishlist_empty": "Buraya kaydetmek için herhangi bir üründeki kalp simgesine dokunun."
   },
   "ru": {
     "nav.myrooms": "Мои комнаты",
@@ -682,7 +694,11 @@ const STRINGS = {
     "scan.sample_studio": "🪴 Студия",
     "d3.cam_walk": "🚶 Войти в комнату",
     "d3.dims": "📏 Размеры",
-    "res.export_pdf": "📄 PDF Лукбук"
+    "res.export_pdf": "📄 PDF Лукбук",
+    "d3.bare": "🪑 Пустая комната",
+    "res.filter_all": "Все товары",
+    "res.filter_saved": "Избранное",
+    "res.wishlist_empty": "Нажмите на сердечко на любом товаре, чтобы сохранить его сюда."
   },
   "de": {
     "nav.myrooms": "Meine Räume",
@@ -850,7 +866,11 @@ const STRINGS = {
     "scan.sample_studio": "🪴 Studio",
     "d3.cam_walk": "🚶 Hineingehen",
     "d3.dims": "📏 Maße",
-    "res.export_pdf": "📄 PDF-Lookbook"
+    "res.export_pdf": "📄 PDF-Lookbook",
+    "d3.bare": "🪑 Leerer Raum",
+    "res.filter_all": "Alle Artikel",
+    "res.filter_saved": "Gespeichert",
+    "res.wishlist_empty": "Tippen Sie auf das Herz bei einem Artikel, um ihn hier zu speichern."
   },
   "fr": {
     "nav.myrooms": "Mes pièces",
@@ -1018,7 +1038,11 @@ const STRINGS = {
     "scan.sample_studio": "🪴 Studio",
     "d3.cam_walk": "🚶 Entrer",
     "d3.dims": "📏 Dimensions",
-    "res.export_pdf": "📄 Lookbook PDF"
+    "res.export_pdf": "📄 Lookbook PDF",
+    "d3.bare": "🪑 Pièce vide",
+    "res.filter_all": "Tous les articles",
+    "res.filter_saved": "Favoris",
+    "res.wishlist_empty": "Appuyez sur le cœur d'un article pour l'enregistrer ici."
   },
   "es": {
     "nav.myrooms": "Mis habitaciones",
@@ -1186,7 +1210,11 @@ const STRINGS = {
     "scan.sample_studio": "🪴 Estudio",
     "d3.cam_walk": "🚶 Entrar",
     "d3.dims": "📏 Medidas",
-    "res.export_pdf": "📄 Lookbook PDF"
+    "res.export_pdf": "📄 Lookbook PDF",
+    "d3.bare": "🪑 Habitación vacía",
+    "res.filter_all": "Todos los artículos",
+    "res.filter_saved": "Guardados",
+    "res.wishlist_empty": "Toca el corazón en cualquier artículo para guardarlo aquí."
   }
 };
 

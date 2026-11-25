@@ -135,9 +135,9 @@
         <div class="field">
           <label for="room" data-i18n="scan.which_room">Which room?</label>
           <select id="room" name="room">
-            <option data-i18n="room.living">Living room</option><option data-i18n="room.bedroom">Bedroom</option><option data-i18n="room.kitchen">Kitchen</option>
-            <option data-i18n="room.dining">Dining room</option><option data-i18n="room.office">Home office</option><option data-i18n="room.kids">Kids room</option>
-            <option data-i18n="room.bath">Bathroom</option><option data-i18n="room.hall">Hallway</option><option data-i18n="room.balcony">Balcony</option>
+            <option value="Living room" data-i18n="room.living">Living room</option><option value="Bedroom" data-i18n="room.bedroom">Bedroom</option><option value="Kitchen" data-i18n="room.kitchen">Kitchen</option>
+            <option value="Dining room" data-i18n="room.dining">Dining room</option><option value="Home office" data-i18n="room.office">Home office</option><option value="Kids room" data-i18n="room.kids">Kids room</option>
+            <option value="Bathroom" data-i18n="room.bath">Bathroom</option><option value="Hallway" data-i18n="room.hall">Hallway</option><option value="Balcony" data-i18n="room.balcony">Balcony</option>
           </select>
         </div>
 
@@ -266,7 +266,8 @@
           <button type="button" data-floor="tile" data-i18n="d3.tile">Tile</button>
         </div>
         <button type="button" class="tool-btn tool-btn--light" data-light-mode="day" title="Toggle Day/Evening Lighting" data-i18n="d3.day">☀️ Day</button>
-        <button type="button" class="tool-btn tool-btn--light" data-dims title="Toggle Furniture & Room Dimensions" data-i18n="d3.dims">📏 Sizing</button>
+        <button type="button" class="tool-btn tool-btn--light" data-dims aria-pressed="false" title="Toggle Furniture & Room Dimensions" data-i18n="d3.dims">📏 Sizing</button>
+        <button type="button" class="tool-btn tool-btn--light" data-bare aria-pressed="false" title="Compare Empty Room vs Furnished" data-i18n="d3.bare">🪑 Empty room</button>
         <button type="button" class="tool-btn tool-btn--light" data-rotate hidden title="Rotate selected piece (or press R)" data-i18n="d3.rotate">Rotate ↻</button>
         <button type="button" class="tool-btn tool-btn--light" data-move aria-pressed="false" data-i18n="d3.move">Move items</button>
         <button type="button" class="tool-btn tool-btn--light" data-reset hidden data-i18n="d3.reset">Reset</button>
@@ -306,6 +307,7 @@
             <button type="button" class="btn btn--sm btn--ghost" data-print data-i18n="res.print">Print checklist</button>
           </div>
         </div>
+        <div class="items__filters" data-items-filter hidden></div>
         <ol class="items" data-items></ol>
         <p class="muted fine" data-i18n="res.disclaimer">Prices are AI estimates, not quotes. Shop names are AI suggestions; map links search near your city. Check stock, size and price before you buy.</p>
         <p class="muted fine" data-aff hidden data-i18n="res.affiliate">Some Amazon links earn PlanHome a small fee. The price is the same for you.</p>

@@ -199,6 +199,10 @@ em { font-style: italic; }
 .try__btn:hover svg { transform: translateX(8px); }
 .try__btn:active { transform: scale(.97); }
 .try__note { color: #A9A89F; font-size: 15px; }
+.try__samples { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; color: #A9A89F; font-size: 14px; }
+.try__sample-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.try__sample { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(251, 249, 244, .22); color: var(--cream); text-decoration: none; font: 500 14px var(--sans); background: rgba(255, 255, 255, .05); transition: background-color .2s, border-color .2s, transform .2s; }
+.try__sample:hover { background: rgba(255, 255, 255, .14); border-color: var(--lime); transform: translateY(-1px); }
 
 /* Partners */
 .partners { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }

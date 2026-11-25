@@ -94,6 +94,43 @@ NEW (Nov 2026)
 - "Swap" on each item: 2 other choices (api/swap.js). Limit: DAILY_SWAP_LIMIT (default 40).
 - "Share plan": the whole plan is packed into the link itself. Nothing is stored on a server.
 
+NEW: REAL 3D PRODUCT MODELS (Tripo image-to-3D, Nov 2026)
+- Each suggested item with a real product photo is turned into a real 3D model by the
+  Tripo image-to-3D API and swapped into the 3D room in place of the simple box shape.
+  Boxes show first (instant), real models replace them when ready — the site never waits
+  or breaks because of it.
+- New route: api/model3d.js.  POST { imageUrl } starts (or reuses) a Tripo task;
+  GET ?key=... returns { status, glbUrl }. All Tripo calls are server-side only.
+  Endpoints used (Tripo API v3):
+      POST https://openapi.tripo3d.ai/v3/generation/image-to-model   (input: image URL,
+      model v3.1-20260211, texture + PBR, face_limit 30000 for web-friendly files)
+      GET  https://openapi.tripo3d.ai/v3/tasks/{task_id}             (status + output.model_url)
+- Cache: one model per product, ever (product_key = shop domain + product path, or a
+  hash of the image URL; derived on the server, never trusted from the browser).
+  Storage choice:
+      Primary  - Supabase: models3d table (supabase/schema.sql) + 'room-3d-models'
+                 Storage bucket for the GLB files (public read, server-only write).
+      Fallback - Vercel Blob (models/{key}.glb + tasks/{key}.txt + failed/{key} markers)
+                 when BLOB_READ_WRITE_TOKEN is set and Supabase is not.
+      Neither  - the route answers { status: "skipped" } and the site keeps boxes.
+  When Tripo finishes, the GLB is copied into our own storage (Tripo links expire).
+- Caps and safety:
+      TRIPO_DAILY_LIMIT   default 50 new models per day (over the cap: "skipped")
+      max 8 new models per scan, max 3 requests in flight in the browser
+      max 20 POSTs per IP per hour (overLimit helper)
+      GLB files over 15 MB are never loaded in the browser (the box stays)
+      only https:// image URLs, no data:/http:/private addresses
+      failed tasks are not retried for 24 hours
+- Kill switch: without TRIPO_API_KEY the site behaves exactly as before (boxes only).
+- Demo mode (#demo) never calls Tripo.
+
+Env vars to add on Vercel for 3D models (Settings -> Environment Variables):
+    TRIPO_API_KEY        = your key from the Tripo dashboard (platform.tripo3d.ai)
+    TRIPO_DAILY_LIMIT    = optional, default 50
+    BLOB_READ_WRITE_TOKEN= only if you use the Vercel Blob fallback
+  Already-run schema? Run supabase/schema.sql again: it adds the models3d table
+  and the room-3d-models storage bucket.
+
 CHECKING THE SHOP LISTS
 - Checked with web search in Nov 2026: most of Azerbaijan, Georgia, Kazakhstan and UAE,
   plus Trendyol, Hepsiburada, Masko and Modoko in Türkiye.

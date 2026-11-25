@@ -471,6 +471,11 @@ code { font-size: .9em; background: var(--paper); padding: 2px 6px; border: 1px 
 }
 .demo-note { margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; background: #F6E9C9; border: 1px solid #E2CC92; font-size: 14.5px; color: var(--ink); }
 .demo-note[hidden] { display: none; }
+.items__filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
+.items__filter-btn { font: 600 13px var(--sans); padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); color: var(--muted); cursor: pointer; transition: all .15s ease; min-height: 36px; }
+.items__filter-btn:hover { border-color: var(--ink); color: var(--ink); }
+.items__filter-btn.is-on { background: var(--ink); color: var(--cream); border-color: var(--ink); }
+.items__empty { padding: 28px 18px; border: 1px dashed var(--line); border-radius: 10px; text-align: center; color: var(--muted); font-size: 14.5px; list-style: none; }
 
 /* ---- phones: every tap target at least ~40 px tall (fingers, not mouse pointers) ---- */
 @media (max-width: 700px), (pointer: coarse) {

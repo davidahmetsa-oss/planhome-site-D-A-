@@ -306,6 +306,46 @@ function build(stage, items, { money, city, onSelect, walls, dims, onMoved }) {
     }).catch(() => {}); // stays as simple shape
   });
 
+  // Replace a simple shape with a real GLB model of the product (same slot, same
+  // footprint, so pins, drag, reset and snapshot keep working). Keeps the box on failure.
+  function upgradeItem(i, glbUrl) {
+    const p = placed[i];
+    if (!p || !alive || p.upgrading || !/^https:\/\//i.test(String(glbUrl || ""))) return Promise.resolve(false);
+    p.upgrading = true;
+    return new GLTFLoader().loadAsync(glbUrl).then(gl => {
+      p.upgrading = false;
+      if (!alive || p.off) return false;
+      const obj = gl.scene;
+      // match the box's footprint: all placement maths was done for that size
+      const b = new THREE.Box3().setFromObject(p.g);
+      const target = new THREE.Vector3(); b.getSize(target);
+      const nb = new THREE.Box3().setFromObject(obj);
+      const src = new THREE.Vector3(); nb.getSize(src);
+      const s = src.y > 0.05 ? target.y / src.y
+        : Math.max(target.x, target.y, target.z) / Math.max(src.x, src.y, src.z || 1);
+      obj.scale.setScalar(s);
+      const nb2 = new THREE.Box3().setFromObject(obj);
+      const c = new THREE.Vector3(); nb2.getCenter(c);
+      const bc = new THREE.Vector3(); b.getCenter(bc);
+      obj.position.set(
+        (bc.x - p.g.position.x) - c.x,
+        (b.min.y - p.g.position.y) - nb2.min.y, // sit exactly where the box sat
+        (bc.z - p.g.position.z) - c.z
+      );
+      obj.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+      p.g.clear();
+      p.g.add(obj);
+      collect(p);
+      placed.forEach(q => q.mats.forEach(m => { if (m.emissive && m.emissiveIntensity > 0) m.userData.lamp = true; }));
+      const bb = new THREE.Box3().setFromObject(p.g);
+      const ctr = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.max.y + 0.45, (bb.min.z + bb.max.z) / 2);
+      p.anchor.copy(room.worldToLocal(ctr));
+      p.real = true;
+      if (selected === p.i) select(p.i);
+      return true;
+    }).catch(() => { p.upgrading = false; return false; }); // any failure: the simple shape stays
+  }
+
   // ---------- pins ----------
   pinsEl.replaceChildren();
   placed.forEach(p => {
@@ -472,14 +512,15 @@ function build(stage, items, { money, city, onSelect, walls, dims, onMoved }) {
   fit();
 
   // ---------- animate ----------
-  const STEP = 450, DROP = 750, t0 = performance.now();
+  const STEP = 450, DROP = 750;
+  let t0 = performance.now(), bareRoom = false;
   const ease = t => { const c = 1.6; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
   const v = new THREE.Vector3();
   let raf = 0, done = false, lastPts = [];
   function frame(now) {
     raf = requestAnimationFrame(frame);
     placed.forEach((p, i) => {
-      if (p.off) { p.g.visible = false; p.pin.hidden = true; return; }
+      if (p.off || bareRoom) { p.g.visible = false; p.pin.hidden = true; return; }
       const t = reduce ? 1 : (now - t0 - i * STEP) / DROP;
       if (t < 0) return;
       const k = Math.min(1, t);
@@ -742,9 +783,21 @@ function build(stage, items, { money, city, onSelect, walls, dims, onMoved }) {
     if (!showDimensions) dimsEl.replaceChildren();
     return showDimensions;
   }
+  function toggleBare() {
+    bareRoom = !bareRoom;
+    if (bareRoom) {
+      card.hidden = true;
+    } else {
+      t0 = performance.now();
+      placed.forEach(p => { if (!p.off) { p.g.visible = false; p.pin.hidden = true; } });
+      if (selected >= 0 && !placed[selected]?.off) card.hidden = false;
+    }
+    return bareRoom;
+  }
 
   return {
     select,
+    upgradeItem,
     setWalls,
     setFloor,
     setLighting,
@@ -752,11 +805,12 @@ function build(stage, items, { money, city, onSelect, walls, dims, onMoved }) {
     rotateSelected,
     toggleFullscreen,
     toggleDimensions,
+    toggleBare,
     getSelected() { return selected; },
     snapshot,
     setMoveMode,
     resetLayout,
     setOff(i, off) { if (placed[i]) placed[i].off = off; },
-    dispose() { ac.abort(); canvas.style.touchAction = ""; stage.classList.remove("is-moving", "is-dragging", "is-orbiting", "is-fullscreen"); alive = false; solo.dispose(); cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); pinsEl.replaceChildren(); card.hidden = true; dimsEl.remove(); }
+    dispose() { ac.abort(); canvas.style.touchAction = ""; stage.classList.remove("is-moving", "is-dragging", "is-orbiting", "is-fullscreen", "is-night"); alive = false; solo.dispose(); cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); pinsEl.replaceChildren(); card.hidden = true; dimsEl.remove(); }
   };
 }

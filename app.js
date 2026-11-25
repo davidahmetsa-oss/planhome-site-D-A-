@@ -7,8 +7,8 @@ const $ = s => document.querySelector(s);
 const views = [...document.querySelectorAll("[data-view]")];
 const show = name => views.forEach(v => (v.hidden = v.dataset.view !== name));
 
-// Demo mode (open app.html#demo): shows the screens with SAMPLE data, no account, no AI.
-const DEMO = location.hash === "#demo";
+// Demo mode (open app.html#demo or ?demo=1): shows the screens with SAMPLE data, no account, no AI.
+const DEMO = location.hash === "#demo" || location.hash.startsWith("#demo-") || new URLSearchParams(location.search).has("demo");
 const ready = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey);
 // No Supabase yet = guest mode: anyone can try, nothing is saved.
 const GUEST = !ready && !DEMO;
@@ -447,7 +447,7 @@ const SAMPLES = {
 };
 
 let usingSample = false; // demo "after" picture only matches the sample room photo
-let lastSkipped = null, afterSrc = ""; // state kept across a language switch
+let lastSkipped = null, lastItemsFilter = "all", afterSrc = ""; // state kept across a language switch
 async function loadSampleRoom(key) {
   const s = SAMPLES[key];
   if (!s) return;
@@ -491,6 +491,8 @@ async function loadSampleRoom(key) {
 document.querySelectorAll("[data-sample]").forEach(btn => {
   btn.addEventListener("click", () => loadSampleRoom(btn.dataset.sample));
 });
+const sampleMatch = location.hash.match(/sample=(living|bedroom|studio)/);
+if (sampleMatch && !SHARED) loadSampleRoom(sampleMatch[1]);
 
 /* ---------- Country ---------- */
 const CUR = Object.fromEntries(COUNTRIES.map(c => [c[0], c[2]]));
@@ -673,11 +675,53 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
     inst.append(a);
   }
 
+  const getWishlist = () => {
+    try { return JSON.parse(localStorage.getItem("planhome_wishlist") || "[]"); } catch { return []; }
+  };
+  let itemsFilter = samePlan ? lastItemsFilter : "all";
+  const filterBar = $("[data-items-filter]");
   const list = $("[data-items]");
+  const updateItemsFilter = () => {
+    const savedList = getWishlist();
+    const rows = [...list.querySelectorAll(".item")];
+    const savedCount = rows.filter(r => savedList.includes(r.dataset.wishKey)).length;
+    rows.forEach(r => {
+      const isFav = savedList.includes(r.dataset.wishKey);
+      r.hidden = itemsFilter === "saved" && !isFav;
+    });
+    let emptyEl = list.querySelector(".items__empty");
+    if (itemsFilter === "saved" && savedCount === 0) {
+      if (!emptyEl) {
+        emptyEl = el("li", "items__empty", t("res.wishlist_empty", "Tap the heart on any item to save it here."));
+        list.append(emptyEl);
+      }
+    } else if (emptyEl) {
+      emptyEl.remove();
+    }
+    if (filterBar) {
+      filterBar.hidden = !rows.length;
+      filterBar.replaceChildren();
+      const mkBtn = (id, label) => {
+        const b = el("button", "items__filter-btn" + (itemsFilter === id ? " is-on" : ""), label);
+        b.type = "button";
+        b.addEventListener("click", () => {
+          itemsFilter = id;
+          lastItemsFilter = id;
+          updateItemsFilter();
+        });
+        return b;
+      };
+      filterBar.append(
+        mkBtn("all", `${t("res.filter_all", "All items")} (${rows.length})`),
+        mkBtn("saved", `♥ ${t("res.filter_saved", "Saved")} (${savedCount})`)
+      );
+    }
+  };
   list.replaceChildren();
   data.items.forEach((it, i) => {
     const li = el("li", "item");
     li.style.setProperty("--n", i);
+    li.dataset.wishKey = it.product?.url || it.name;
     const num = el("span", "item__n", String(i + 1).padStart(2, "0"));
     if (it.photo) {
       const th = el("img", "item__thumb");
@@ -725,9 +769,9 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
       })());
       body.append(vpLink);
     }
-    // Ratings, delivery badges, wishlist for real products
+    // Ratings, delivery badges, wishlist for all products
+    const metaRow = el("div", "item__meta-row");
     if (it.real && it.product) {
-      const metaRow = el("div", "item__meta-row");
       if (it.rating) {
         const ratingEl = el("span", "item__rating");
         const stars = "★".repeat(Math.round(it.rating)) + "☆".repeat(5 - Math.round(it.rating));
@@ -741,41 +785,42 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
       if (it.delivery) {
         metaRow.append(el("span", "item__badge item__badge--delivery", it.delivery));
       }
-      // Wishlist heart
-      const wishBtn = el("button", "item__wishlist");
-      wishBtn.type = "button";
-      wishBtn.setAttribute("aria-label", t("res.save_wishlist", "Save to wishlist"));
-      let saved = []; try { saved = JSON.parse(localStorage.getItem("planhome_wishlist") || "[]"); } catch { /* storage blocked */ }
-      const isSaved = saved.includes(it.product?.url || it.name);
-      if (isSaved) wishBtn.classList.add("is-saved");
-      const heartSvg = `<svg viewBox="0 0 24 24" fill="${isSaved ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
-      wishBtn.innerHTML = heartSvg;
-      wishBtn.addEventListener("click", () => {
-        let list = []; try { list = JSON.parse(localStorage.getItem("planhome_wishlist") || "[]"); } catch { /* storage blocked */ }
-        const key = it.product?.url || it.name;
-        const idx = list.indexOf(key);
-        if (idx >= 0) { list.splice(idx, 1); wishBtn.classList.remove("is-saved"); wishBtn.querySelector("svg").setAttribute("fill", "none"); }
-        else { list.push(key); wishBtn.classList.add("is-saved"); wishBtn.querySelector("svg").setAttribute("fill", "currentColor"); }
-        try { localStorage.setItem("planhome_wishlist", JSON.stringify(list)); } catch { /* storage blocked: wishlist works for this visit only */ }
+    }
+    // Wishlist heart
+    const wishBtn = el("button", "item__wishlist");
+    wishBtn.type = "button";
+    wishBtn.setAttribute("aria-label", t("res.save_wishlist", "Save to wishlist"));
+    const savedInit = getWishlist();
+    const isSaved = savedInit.includes(li.dataset.wishKey);
+    if (isSaved) wishBtn.classList.add("is-saved");
+    const heartSvg = `<svg viewBox="0 0 24 24" fill="${isSaved ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
+    wishBtn.innerHTML = heartSvg;
+    wishBtn.addEventListener("click", () => {
+      const wList = getWishlist();
+      const key = li.dataset.wishKey;
+      const idx = wList.indexOf(key);
+      if (idx >= 0) { wList.splice(idx, 1); wishBtn.classList.remove("is-saved"); wishBtn.querySelector("svg").setAttribute("fill", "none"); }
+      else { wList.push(key); wishBtn.classList.add("is-saved"); wishBtn.querySelector("svg").setAttribute("fill", "currentColor"); }
+      try { localStorage.setItem("planhome_wishlist", JSON.stringify(wList)); } catch { /* storage blocked: wishlist works for this visit only */ }
+      updateItemsFilter();
+    });
+    metaRow.append(wishBtn);
+    body.append(metaRow);
+    // Expandable specs
+    if (it.real && it.product && it.specs && Object.keys(it.specs).length) {
+      const toggle = el("button", "item__specs-toggle", `${t("res.specs", "Specifications")} ▾`);
+      toggle.type = "button";
+      const specsDiv = el("div", "item__specs");
+      const dl = document.createElement("dl");
+      Object.entries(it.specs).forEach(([k, v]) => {
+        dl.append(el("dt", "", k), el("dd", "", String(v)));
       });
-      metaRow.append(wishBtn);
-      body.append(metaRow);
-      // Expandable specs
-      if (it.specs && Object.keys(it.specs).length) {
-        const toggle = el("button", "item__specs-toggle", `${t("res.specs", "Specifications")} ▾`);
-        toggle.type = "button";
-        const specsDiv = el("div", "item__specs");
-        const dl = document.createElement("dl");
-        Object.entries(it.specs).forEach(([k, v]) => {
-          dl.append(el("dt", "", k), el("dd", "", String(v)));
-        });
-        specsDiv.append(dl);
-        toggle.addEventListener("click", () => {
-          const open = specsDiv.classList.toggle("is-open");
-          toggle.textContent = open ? `${t("res.specs", "Specifications")} ▴` : `${t("res.specs", "Specifications")} ▾`;
-        });
-        body.append(toggle, specsDiv);
-      }
+      specsDiv.append(dl);
+      toggle.addEventListener("click", () => {
+        const open = specsDiv.classList.toggle("is-open");
+        toggle.textContent = open ? `${t("res.specs", "Specifications")} ▴` : `${t("res.specs", "Specifications")} ▾`;
+      });
+      body.append(toggle, specsDiv);
     }
     if (it.size || it.fit) {
       const f = el("p", "item__fit" + (it.fits === false ? " is-warn" : ""));
@@ -875,6 +920,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
     li.append(num, body, el("span", "item__price", money(Number(it.price) || 0, cur)));
     list.append(li);
   });
+  updateItemsFilter();
 
   // Paint palette
   const pal = (data.palette || []).filter(c => /^#[0-9A-F]{6}$/i.test(c.hex));
@@ -919,9 +965,27 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   stage.querySelector('[data-tone="plan"]').hidden = !planTone;
   const rotBtn = stage.querySelector("[data-rotate]");
   const lightBtn = stage.querySelector("[data-light-mode]");
+  const dimsBtn = stage.querySelector("[data-dims]");
+  const bareBtn = stage.querySelector("[data-bare]");
   const fsBtn = stage.querySelector("[data-fullscreen]");
   const floorBtns = [...stage.querySelectorAll("[data-floor]")];
   const camBtns = [...stage.querySelectorAll("[data-cam]")];
+
+  // Reset 3D toolbar button states for the new room scene
+  camBtns.forEach(x => x.classList.toggle("is-on", x.dataset.cam === "iso"));
+  floorBtns.forEach(x => x.classList.toggle("is-on", x.dataset.floor === "oak"));
+  if (lightBtn) {
+    lightBtn.dataset.lightMode = "day";
+    lightBtn.textContent = t("d3.day", "☀️ Day");
+  }
+  if (dimsBtn) {
+    dimsBtn.classList.remove("is-active");
+    dimsBtn.setAttribute("aria-pressed", "false");
+  }
+  if (bareBtn) {
+    bareBtn.classList.remove("is-active");
+    bareBtn.setAttribute("aria-pressed", "false");
+  }
 
   import("./room3d.js")
     .then(m => {
@@ -948,7 +1012,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
           const isNight = lightBtn.dataset.lightMode === "night";
           const next = isNight ? "day" : "night";
           lightBtn.dataset.lightMode = next;
-          lightBtn.textContent = next === "night" ? "🌙 Night" : "☀️ Day";
+          lightBtn.textContent = next === "night" ? t("d3.night", "🌙 Night") : t("d3.day", "☀️ Day");
           room3d?.setLighting(next);
         };
       }
@@ -960,12 +1024,18 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
           fsBtn.textContent = isFs ? "✕" : "⛶";
         };
       }
-      const dimsBtn = stage.querySelector("[data-dims]");
       if (dimsBtn) {
         dimsBtn.onclick = () => {
           const on = room3d?.toggleDimensions();
           dimsBtn.classList.toggle("is-active", Boolean(on));
-          dimsBtn.setAttribute("aria-pressed", Boolean(on));
+          dimsBtn.setAttribute("aria-pressed", String(Boolean(on)));
+        };
+      }
+      if (bareBtn) {
+        bareBtn.onclick = () => {
+          const on = room3d?.toggleBare();
+          bareBtn.classList.toggle("is-active", Boolean(on));
+          bareBtn.setAttribute("aria-pressed", String(Boolean(on)));
         };
       }
 
@@ -982,13 +1052,14 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
       });
       setTone(planTone ? "plan" : "light");
       skipped.forEach(i => room3d.setOff(i, true));
+      startModel3d(data.items); // boxes are drawn; real product models swap in when ready
     })
     .catch(() => { loader.hidden = true; stage.hidden = true; }); // no WebGL / offline: list still works
 
   $("[data-move]")?.setAttribute("aria-pressed", "false");
   $("[data-reset]").hidden = true;
   if (rotBtn) rotBtn.hidden = true;
-  $("[data-room-note]").textContent = "Drag piece to move · Drag background to orbit 360° · Scroll to zoom · Press R to rotate";
+  $("[data-room-note]").textContent = t("d3.note", "Drag piece to move · Drag background to orbit 360° · Scroll to zoom · Press R to rotate");
 
   // Ask box: start fresh for each new plan (but keep the chat when only the language changed)
   if (!samePlan) $("[data-ask-log]").replaceChildren();
@@ -1002,6 +1073,66 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
 
   show("results");
   if (!keepPlace) window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---------- real 3D models (Tripo image-to-3D), swapped into the box slots ---------- */
+let model3dRun = 0;
+const MODEL3D_MAX = 8;          // at most 8 new models per scan
+const MODEL3D_CONC = 3;         // requests in flight at once
+const MODEL3D_TIMEOUT = 180000; // poll for at most 3 minutes, then keep the box
+
+function startModel3d(items) {
+  const run = ++model3dRun;     // a newer render cancels the previous run's polling
+  if (DEMO) return;             // demo mode: boxes only, no Tripo calls
+  const queue = [];
+  items.slice(0, MODEL3D_MAX).forEach((it, i) => {
+    const imageUrl = it.real && (it.product?.image || (/^https:\/\//i.test(it.photo?.url || "") ? it.photo.url : "")) || "";
+    if (imageUrl) queue.push({ i, imageUrl, dot: modelDot(i) });
+  });
+  let inFlight = 0;
+  const pump = () => {
+    if (run !== model3dRun) return;
+    while (inFlight < MODEL3D_CONC && queue.length) {
+      const j = queue.shift();
+      inFlight++;
+      runModelJob(j, run).finally(() => { inFlight--; pump(); });
+    }
+  };
+  pump();
+}
+
+// small "3D loading" marker on the item, removed when the model arrives or gives up
+function modelDot(i) {
+  const acts = document.querySelector(`.item[data-i="${i}"] .item__acts`);
+  if (!acts) return null;
+  const d = el("span", "item__3d-dot", "3D…");
+  d.title = "Real 3D model of this product is loading";
+  d.style.cssText = "font-size:11px;color:#4A5A3C;border:1px solid #4A5A3C;border-radius:4px;padding:1px 6px;align-self:center;";
+  acts.prepend(d);
+  return d;
+}
+
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+
+async function runModelJob(j, run) {
+  try {
+    let d = await fetch("/api/model3d", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageUrl: j.imageUrl })
+    }).then(r => r.json()).catch(() => null);
+    const deadline = Date.now() + MODEL3D_TIMEOUT;
+    while (d && d.status === "pending" && d.productKey && Date.now() < deadline && run === model3dRun) {
+      await sleepMs(5000);
+      d = await fetch(`/api/model3d?key=${encodeURIComponent(d.productKey)}`)
+        .then(r => r.json()).catch(() => null);
+    }
+    if (run !== model3dRun) return;
+    j.dot?.remove();
+    if (d && d.status === "ready" && /^https:\/\//i.test(d.glbUrl || "")) room3d?.upgradeItem(j.i, d.glbUrl);
+  } catch {
+    j.dot?.remove(); // any failure: the box stays
+  }
 }
 
 /* ---------- where to buy: shop cards ---------- */
