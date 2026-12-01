@@ -1,8 +1,7 @@
 // Vercel serverless function: POST /api/after
 // Makes an "after" photo: the user's own room with the planned items added (Gemini image model).
 // Body: { image (base64 jpeg), mime, items:[{name, placement}], palette:[{name,hex,use}], style, keep }
-// Env: GEMINI_API_KEY (required), GEMINI_IMAGE_MODEL (optional), DAILY_AFTER_LIMIT (optional, default 5)
-// Note: image output is a paid Gemini feature on most keys. If the key cannot make images, the app says so.
+// Env: IMAGE_API_KEY + IMAGE_API_BASE + IMAGE_EDIT_MODEL (OpenAI-compatible /images/edits) OR GEMINI_API_KEY + GEMINI_IMAGE_MODEL
 
 const { overLimit, str, body: readBody, send } = require("./_lib");
 
@@ -11,8 +10,10 @@ const LIMIT = Number(process.env.DAILY_AFTER_LIMIT || 5);
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST." });
-  const { GEMINI_API_KEY } = process.env;
-  if (!GEMINI_API_KEY) return send(res, 500, { error: "Server not set up yet (add GEMINI_API_KEY on Vercel)." });
+  const { GEMINI_API_KEY, IMAGE_API_KEY, IMAGE_API_BASE, IMAGE_EDIT_MODEL } = process.env;
+  if (!IMAGE_API_KEY && !GEMINI_API_KEY) {
+    return send(res, 500, { error: "Server not set up yet (add IMAGE_API_KEY or GEMINI_API_KEY)." });
+  }
 
   const b = readBody(req);
   const mime = ["image/jpeg", "image/png", "image/webp"].includes(b.mime) ? b.mime : "image/jpeg";
@@ -34,6 +35,31 @@ ${b.keep ? `Keep these exactly as they are: ${str(b.keep, 200)}.` : ""}
 Realistic scale and shadows. Photorealistic, like a real estate photo. No text, no people, no watermarks.`;
 
   try {
+    if (IMAGE_API_KEY && !IMAGE_EDIT_MODEL && !GEMINI_API_KEY) {
+      return send(res, 500, { error: "IMAGE_EDIT_MODEL is not set. Add IMAGE_EDIT_MODEL (and IMAGE_API_BASE if not OpenAI) in Vercel." });
+    }
+    if (IMAGE_API_KEY && IMAGE_EDIT_MODEL) {
+      const base = String(IMAGE_API_BASE || "https://api.openai.com/v1").replace(/\/+$/, "");
+      const form = new FormData();
+      form.append("model", IMAGE_EDIT_MODEL);
+      form.append("prompt", prompt);
+      form.append("image", new Blob([Buffer.from(b.image, "base64")], { type: mime }), "room.jpg");
+      const r = await fetch(`${base}/images/edits`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${IMAGE_API_KEY}` },
+        body: form
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        console.error("after-image", r.status, JSON.stringify(j).slice(0, 300));
+        return send(res, 502, { error: j?.error?.message || "Could not make the room photo. Try again in a minute." });
+      }
+      const d = j?.data?.[0];
+      if (d?.b64_json) return send(res, 200, { image: `data:image/png;base64,${d.b64_json}` });
+      if (d?.url) return send(res, 200, { image: d.url });
+      return send(res, 502, { error: "The AI did not return a photo this time. Try again." });
+    }
+
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },

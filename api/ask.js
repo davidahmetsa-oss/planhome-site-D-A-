@@ -3,7 +3,7 @@
 // Body: { question, plan: {summary, items:[{name, price, placement}]}, city, country, currency, budgetMax, style, room }
 // Env: GEMINI_API_KEY (required), GEMINI_MODEL (optional), DAILY_ASK_LIMIT (optional, default 30)
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const LIMIT = Number(process.env.DAILY_ASK_LIMIT || 30);
 const HITS = new Map();
 const CURRENCIES = ["AZN", "TRY", "GEL", "KZT", "AED", "GBP", "EUR", "USD"];

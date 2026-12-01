@@ -5,7 +5,7 @@
 
 const { country: makeCountry, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, buildItem, cleanItem, geminiJson, overLimit, str, body: readBody, cleanCity, send } = require("./_lib");
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const LIMIT = Number(process.env.DAILY_SWAP_LIMIT || 40);
 
 module.exports = async function handler(req, res) {

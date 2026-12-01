@@ -11,7 +11,7 @@
 
 const { country: makeCountry, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, directory, buildItem, cleanItem, geminiJson, searchRealProduct, overLimit, str, body: readBody, cleanCity, send } = require("./_lib");
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const LIMIT = Number(process.env.DAILY_SCAN_LIMIT || 10);
 const ROOMS = ["Living room", "Bedroom", "Kitchen", "Dining room", "Home office", "Kids room", "Bathroom", "Hallway", "Balcony"];
 

@@ -29,8 +29,9 @@ const STORES = {
     { name: "JYSK", sells: "Beds, mattresses, textiles, basics", price: 1 },
     { name: "Embawood", sells: "Flat-pack furniture, sofas, kitchens", price: 2 },
     { name: "Perla Furniture", sells: "Living and bedroom furniture", price: 2 },
-    { name: "Saloglu", sells: "Sofas, armchairs, mattresses", price: 2 },
+    { name: "Saloglu", site: "saloglu.com", sells: "Sofas, armchairs, mattresses", price: 2 },
     { name: "English Home", sells: "Textiles, decor, small furniture", price: 2 },
+    { name: "Trendyol", kind: "online", sells: "Online marketplace, home and decor", price: 1 },
     { name: "Birmarket", site: "birmarket.az", kind: "online", sells: "Online marketplace (was Umico)", price: 1 },
     { name: "Tap.az", site: "tap.az", kind: "used", sells: "Classifieds, new and used", price: 1 },
     { name: "Lalafo.az", site: "lalafo.az", kind: "used", sells: "Classifieds, new and used", price: 1 }
@@ -58,7 +59,8 @@ const STORES = {
     { name: "SS.ge", site: "ss.ge", kind: "used", sells: "Classifieds, new and used", price: 1 }
   ],
   KZ: [
-    { name: "Leroy Merlin", site: "leroymerlin.kz", sells: "DIY, paint, lighting, storage, some furniture", price: 1 },
+    { name: "Lemana PRO", site: "lemanapro.kz", sells: "DIY, paint, lighting, storage (was Leroy Merlin)", price: 1 },
+    { name: "OBI", sells: "DIY, garden, home basics", price: 1 },
     { name: "Kaspi.kz", site: "kaspi.kz", kind: "online", sells: "Online marketplace with home delivery", price: 1 },
     { name: "Armada", kind: "bazaar", sells: "Big furniture mall with many shops", price: 2 },
     { name: "OLX.kz", site: "olx.kz", kind: "used", sells: "Classifieds, new and used", price: 1 }
