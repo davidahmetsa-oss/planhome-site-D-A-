@@ -363,6 +363,7 @@ function buildItem(it, country, city) {
 }
 
 function cleanItem(i) {
+  const price = Number(i?.price);
   return {
     size: str(i?.size, 40),
     fit: str(i?.fit, 160),
@@ -371,7 +372,7 @@ function cleanItem(i) {
     category: str(i?.category, 40),
     why: str(i?.why, 220),
     placement: str(i?.placement, 160),
-    price: Math.max(0, Math.round(Number(i?.price) || 0)),
+    price: Number.isFinite(price) ? Math.max(0, price) : 0,
     search: str(i?.search, 80),
     shops: (Array.isArray(i?.shops) ? i.shops : []).map(x => str(x, 40)).filter(Boolean).slice(0, 3)
   };
@@ -397,10 +398,12 @@ async function geminiJson(key, model, parts, grounded) {
 
 // Search for a real product using Gemini google_search + url_context.
 // Returns array of checked candidates or empty array on failure/timeout.
-async function searchRealProduct(key, model, query, countryName, city, kinds, maxPrice, maxWidthCm, maxDepthCm, timeoutMs = 20000) {
+async function searchRealProduct(key, model, query, countryName, city, kinds, maxPrice, maxWidthCm, maxDepthCm, timeoutMs = 20000, { currency, shops } = {}) {
   const kindWords = kinds.map(k => KIND_WORDS[k]).join(", ");
   const prompt = `Find up to 5 real product pages for "${query}" sold in ${city}, ${countryName}.
-Only from: ${kindWords}. Prefer these known shops if they sell this kind of item.
+Only from: ${kindWords}.${shops ? ` Prefer these known shops if they sell this kind of item: ${shops}.` : ""}
+${currency ? `Only include prices listed by the shop in ${currency}. Exclude products that need a currency conversion.` : ""}
+${maxPrice > 0 ? `Maximum listed price: ${maxPrice}${currency ? ` ${currency}` : ""}.` : ""}
 For each product, extract from the page: title, price (number), currency, product image URL, size/dimensions if listed, shop name, and whether it is in stock.
 Return ONLY JSON (no markdown):
 {"products": [{"title": "", "url": "", "shop": "", "price": 0, "currency": "", "image": "", "sizeText": "", "inStock": true}]}`;
@@ -418,20 +421,21 @@ Return ONLY JSON (no markdown):
         generationConfig: { temperature: 0.4 }
       })
     });
-    clearTimeout(timer);
-    const j = await r.json();
     if (!r.ok) return [];
+    const j = await r.json();
     const text = j?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
     const parsed = safeJson(text) || safeJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     if (!parsed || !Array.isArray(parsed.products)) return [];
 
     const now = new Date().toISOString();
     return parsed.products.filter(p => {
-      if (!p.url || !/^https:\/\//i.test(p.url)) return false;
+      if (!p || typeof p.url !== "string" || !/^https:\/\//i.test(p.url)) return false;
       if (!p.image || !/^https:\/\//i.test(p.image)) return false;
-      if (typeof p.price !== "number" || p.price <= 0) return false;
+      if (!Number.isFinite(p.price) || p.price <= 0 || !Number.isSafeInteger(Math.round(p.price * 1000))) return false;
+      if (Math.round(p.price * 1000) / 1000 !== p.price) return false;
       if (maxPrice > 0 && p.price > maxPrice) return false;
-      if (p.inStock === false) return false;
+      if (p.inStock !== true) return false;
+      if (currency && str(p.currency, 20).toUpperCase() !== currency) return false;
       // Size check: parse "W × D" or "W x D" patterns
       if (maxWidthCm > 0 || maxDepthCm > 0) {
         const sizeMatch = String(p.sizeText || "").match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/);
@@ -446,15 +450,16 @@ Return ONLY JSON (no markdown):
       title: str(p.title, 120),
       url: p.url,
       shop: str(p.shop, 60),
-      price: Math.round(p.price),
-      currency: validCurrency(p.currency),
+      price: p.price,
+      currency: currency || validCurrency(str(p.currency, 20).toUpperCase()),
       image: p.image,
       sizeText: str(p.sizeText, 60),
       checkedAt: now
     })).slice(0, 5);
   } catch {
-    clearTimeout(timer);
     return [];
+  } finally {
+    clearTimeout(timer);
   }
 }
 

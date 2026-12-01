@@ -59,7 +59,10 @@ module.exports = async function handler(req, res) {
   if (b.image.length + (image2?.length || 0) > 4_000_000) return send(res, 413, { error: "Photos too large. Try smaller ones." });
   const rw = Number(b.roomW), rl = Number(b.roomL);
   const size = rw >= 1 && rw <= 30 && rl >= 1 && rl <= 30 ? `${rw} m × ${rl} m` : "";
-  if (!budgetMax || budgetMax < budgetMin) return send(res, 400, { error: "Check your budget." });
+  if (!budgetMax || budgetMax < budgetMin || !Number.isSafeInteger(Math.round(budgetMax * 1000))
+      || Math.round(budgetMax * 1000) / 1000 !== budgetMax || Math.round(budgetMin * 1000) / 1000 !== budgetMin) {
+    return send(res, 400, { error: "Check your budget." });
+  }
 
   // 3. Daily limit for logged-in users (only if service key is set)
   const admin = SUPABASE_SERVICE_ROLE_KEY && user.id
@@ -119,74 +122,53 @@ Return ONLY JSON (no markdown):
         GEMINI_API_KEY, MODEL,
         it.searchQuery || it.slot,
         country.name, city, kinds,
-        it.maxPrice || 0,
+        Math.min(it.maxPrice || budgetMax, budgetMax),
         it.maxWidthCm || 0,
         it.maxDepthCm || 0,
-        20000
+        20000,
+        { currency, shops: known }
       )
     )
   );
 
-  // 6. PICK — choose 1 product per item, keep total inside budget
-  let runningTotal = 0;
-  const finalItems = itemsToSearch.map((it, i) => {
-    const candidates = searchResults[i].status === "fulfilled" ? searchResults[i].value : [];
+  // Choose across the whole plan so early picks cannot exhaust the later items' budget.
+  const candidatesByItem = searchResults.map(r => r.status === "fulfilled" ? r.value : []);
+  const choices = candidatesByItem.map((candidates, i) => candidates.length
+    ? candidates.map(product => ({ price: product.price, product }))
+    : [{ price: itemsToSearch[i].maxPrice, product: null }].filter(option => option.price > 0));
+  const selection = fitBudget(choices, budgetMin, budgetMax);
+  const finalItems = itemsToSearch.flatMap((it, i) => {
+    const choice = selection[i];
+    if (!choice) return [];
+    const { product: picked, price } = choice;
     const baseItem = buildItem({
-      name: it.searchQuery || `${it.slot} ${it.category}`.trim(),
+      name: it.searchQuery || [it.slot, it.category].join(" ").trim(),
       category: it.category,
       why: it.why,
       placement: it.placement,
-      price: it.maxPrice || 0,
+      price,
       search: it.searchQuery,
       shops: [],
-      size: it.maxWidthCm && it.maxDepthCm ? `${it.maxWidthCm} × ${it.maxDepthCm} cm` : "",
+      size: it.maxWidthCm && it.maxDepthCm ? [it.maxWidthCm, it.maxDepthCm].join(" × ") + " cm" : "",
       fit: "",
       fits: undefined
     }, country, city);
 
-    if (candidates.length === 0) {
-      // No real product found — fall back to generic estimate
-      return { ...baseItem, real: false, product: null, alternatives: [] };
-    }
+    if (!picked) return [{ ...baseItem, real: false, product: null, alternatives: [] }];
 
-    // Pick the best candidate that keeps us inside budget
-    const remaining = budgetMax - runningTotal;
-    const affordable = candidates.filter(c => c.price <= remaining);
-    const picked = affordable.length > 0 ? affordable[0] : null;
-
-    if (!picked) {
-      // All candidates would exceed budget — use generic
-      return { ...baseItem, real: false, product: null, alternatives: [] };
-    }
-
-    runningTotal += picked.price;
-    const alternatives = candidates.filter(c => c !== picked).slice(0, 2).map(c => ({
-      title: c.title, url: c.url, shop: c.shop, price: c.price, image: c.image
-    }));
-
-    return {
+    return [{
       ...baseItem,
       real: true,
       name: picked.title || baseItem.name,
-      price: picked.price,
       size: picked.sizeText || baseItem.size,
-      product: {
-        title: picked.title,
-        url: picked.url,
-        shop: picked.shop,
-        price: picked.price,
-        currency: picked.currency,
-        image: picked.image,
-        sizeText: picked.sizeText,
-        checkedAt: picked.checkedAt
-      },
-      alternatives,
-      // Override photo with real product image
+      product: picked,
+      alternatives: candidatesByItem[i].filter(c => c !== picked).slice(0, 2),
       photo: { url: picked.image, by: picked.shop, byUrl: picked.url, siteUrl: picked.url }
-    };
+    }];
   });
 
   plan.items = finalItems;
+  plan.omittedItems = itemsToSearch.length - finalItems.length;
   plan.stores = directory(country, city, plan.items, kinds);
   plan.affiliate = plan.items.some(it => it.links && it.links.some(l => /[?&]tag=/.test(l.url)));
 
@@ -217,6 +199,39 @@ Return ONLY JSON (no markdown):
   return send(res, 200, plan);
 };
 
+function fitBudget(choices, minimum, maximum) {
+  const minUnits = Math.round(minimum * 1000);
+  const maxUnits = Math.round(maximum * 1000);
+  const weight = choices.length + 1;
+  const path = [];
+  let best = [];
+  let bestScore = -1;
+
+  // At most seven items with five candidates each. Prefer the requested range,
+  // then the most items, then the most real products.
+  function visit(index, total, count, products) {
+    if (index === choices.length) {
+      const score = (total >= minUnits ? weight ** 2 : 0) + count * weight + products;
+      if (score > bestScore) {
+        bestScore = score;
+        best = path.slice();
+      }
+      return;
+    }
+    for (const choice of choices[index]) {
+      const next = total + Math.round(choice.price * 1000);
+      if (next > maxUnits) continue;
+      path[index] = choice;
+      visit(index + 1, next, count + 1, products + Number(Boolean(choice.product)));
+    }
+    path[index] = null;
+    visit(index + 1, total, count, products);
+  }
+
+  visit(0, 0, 0, 0);
+  return best;
+}
+
 function clean(p) {
   if (!p || !Array.isArray(p.items)) return null;
   return {
@@ -230,6 +245,7 @@ function clean(p) {
 }
 
 function cleanThinkItem(i) {
+  const maxPrice = Math.round(Number(i?.maxPrice));
   return {
     slot: str(i?.slot, 40),
     category: str(i?.category, 40),
@@ -237,7 +253,7 @@ function cleanThinkItem(i) {
     maxDepthCm: Math.max(0, Math.round(Number(i?.maxDepthCm) || 0)),
     colors: Array.isArray(i?.colors) ? i.colors.map(c => str(c, 30)).filter(Boolean).slice(0, 5) : [],
     materials: Array.isArray(i?.materials) ? i.materials.map(c => str(c, 30)).filter(Boolean).slice(0, 5) : [],
-    maxPrice: Math.max(0, Math.round(Number(i?.maxPrice) || 0)),
+    maxPrice: Math.max(0, Number.isFinite(maxPrice) ? maxPrice : 0),
     searchQuery: str(i?.searchQuery, 80),
     placement: str(i?.placement, 160),
     why: str(i?.why, 220)
