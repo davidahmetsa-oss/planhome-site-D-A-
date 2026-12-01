@@ -6,8 +6,10 @@ app.html    = register / log in -> upload room photo -> shopping list
 api/scan.js = server part that talks to Gemini (key stays secret)
 
 It needs 3 free accounts: Supabase, Google AI Studio, Vercel.
-Opening index.html by double-click shows the design, but register + scan
-only work after you put it online (step 4).
+Double-click index.html and select Try PlanHome for a sample shopping plan.
+For the local demo with 3D, run start-local.bat with Node.js installed
+and open the URL it prints.
+Registering an account and scanning with AI require the deployed services (step 4).
 
 
 1) SUPABASE (accounts + saved scans)
@@ -42,7 +44,8 @@ only work after you put it online (step 4).
        UNSPLASH_ACCESS_KEY       = free key from unsplash.com/developers
    (Without it, items show in 3D only.)
 
-5) REPLACE  [YOUR EMAIL]  in index.html with your contact email.
+5) PUBLIC CONTACT
+   - The contact, store, and installer links in index.html use hello@planhome.co.
 
 Notes
 - Each user gets 10 scans a day (change DAILY_SCAN_LIMIT on Vercel).
@@ -67,14 +70,15 @@ REAL PRODUCT SEARCH (Dec 2026)
   Phase 2: For each item, Gemini uses google_search + url_context tools to find up to 5 real
   product pages sold in the user's city. Only shops matching the user's buyFrom preferences
   (store / online / bazaar / used) are considered. Known shops from STORES in api/_lib.js are preferred.
-  Phase 3: Candidates are validated — URL must be https://, price must be a number within budget,
-  size must fit within maxWidthCm/maxDepthCm if listed, and stock must be available. Invalid
-  candidates are dropped. Never invents URLs, prices or sizes.
-  Phase 4: One product is picked per item so the total stays inside budgetMin–budgetMax. If no
-  valid product is found for an item, it falls back to a generic estimate marked { real: false }.
+  Phase 3: Candidates must have HTTPS links, the requested currency, a numeric price within
+  budget, and a reported in-stock status. Parseable widths and depths are checked for fit.
+  Prices and availability come from the product search and can change at the shop.
+  Phase 4: The API evaluates products and generic estimates together under the maximum budget,
+  preferring combinations within the requested range. It can return fewer items or a total
+  below the target minimum when the available options don't fit.
 - Each real item has: product.url (product page), product.image (real photo), product.shop,
   product.price, product.sizeText, product.checkedAt (ISO date). Up to 2 alternatives are included.
-- Frontend shows "Price checked today · ShopName" badge for real items, "Estimate" for generics.
+- Frontend shows the date the price was reported for real items and "Estimate" for generics.
   Real items have a "View product" button and an "Other choices" row with alternatives.
 - The 3D detail card shows the real product photo when available.
 - Demo mode (#demo) includes sample real product data so the UI can be tested without API keys.

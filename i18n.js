@@ -1,7 +1,7 @@
 // PlanHome.co - Multi-language (i18n) module
 // Zero-dependency, lightweight, client-side translations.
 
-export const LANGUAGES = {
+const LANGUAGES = {
   en: { name: "English", flag: "🇬🇧" },
   az: { name: "Azərbaycan", flag: "🇦🇿" },
   tr: { name: "Türkçe", flag: "🇹🇷" },
@@ -120,7 +120,7 @@ const STRINGS = {
     "res.skip_item": "I already have this / skip",
     "res.see_3d": "See it in 3D",
     "res.swap": "Swap",
-    "res.price_checked": "Price checked today",
+    "res.price_reported": "Price reported",
     "res.estimate": "Estimate",
     "res.where": "Where",
     "res.view_product": "View product",
@@ -295,7 +295,7 @@ const STRINGS = {
     "res.skip_item": "Bu məndə var / ötür",
     "res.see_3d": "3D bax",
     "res.swap": "Dəyiş",
-    "res.price_checked": "Bugünkü qiymət",
+    "res.price_reported": "Qiymətin göstərildiyi tarix",
     "res.estimate": "Təxmini",
     "res.where": "Yerləşməsi",
     "res.view_product": "Məhsula bax",
@@ -470,7 +470,7 @@ const STRINGS = {
     "res.skip_item": "Bu bende var / geç",
     "res.see_3d": "3D Gör",
     "res.swap": "Değiştir",
-    "res.price_checked": "Bugün kontrol edildi",
+    "res.price_reported": "Fiyatın görüldüğü tarih",
     "res.estimate": "Tahmini",
     "res.where": "Konum",
     "res.view_product": "Ürünü gör",
@@ -645,7 +645,7 @@ const STRINGS = {
     "res.skip_item": "У меня уже есть / пропустить",
     "res.see_3d": "Посмотреть в 3D",
     "res.swap": "Заменить",
-    "res.price_checked": "Цена проверена сегодня",
+    "res.price_reported": "Цена указана на",
     "res.estimate": "Примерно",
     "res.where": "Где поставить",
     "res.view_product": "Посмотреть товар",
@@ -820,7 +820,7 @@ const STRINGS = {
     "res.skip_item": "Habe ich bereits / überspringen",
     "res.see_3d": "In 3D ansehen",
     "res.swap": "Austauschen",
-    "res.price_checked": "Preis heute geprüft",
+    "res.price_reported": "Preis gemeldet am",
     "res.estimate": "Schätzung",
     "res.where": "Standort",
     "res.view_product": "Produkt ansehen",
@@ -995,7 +995,7 @@ const STRINGS = {
     "res.skip_item": "J'ai déjà ceci / ignorer",
     "res.see_3d": "Voir en 3D",
     "res.swap": "Remplacer",
-    "res.price_checked": "Prix vérifié aujourd'hui",
+    "res.price_reported": "Prix signalé le",
     "res.estimate": "Estimation",
     "res.where": "Emplacement",
     "res.view_product": "Voir le produit",
@@ -1170,7 +1170,7 @@ const STRINGS = {
     "res.skip_item": "Ya tengo esto / omitir",
     "res.see_3d": "Ver en 3D",
     "res.swap": "Cambiar",
-    "res.price_checked": "Precio verificado hoy",
+    "res.price_reported": "Precio registrado el",
     "res.estimate": "Estimado",
     "res.where": "Ubicación",
     "res.view_product": "Ver producto",
@@ -1241,7 +1241,7 @@ const STRINGS = {
 
 let currentLang = "en";
 
-export function detectLang() {
+function detectLang() {
   let saved = null;
   try { saved = localStorage.getItem("planhome_lang"); } catch { /* storage blocked (private mode, embedded): use browser language */ }
   if (saved && LANGUAGES[saved]) return saved;
@@ -1250,11 +1250,11 @@ export function detectLang() {
   return "en";
 }
 
-export function getLang() {
+function getLang() {
   return currentLang;
 }
 
-export function setLang(code) {
+function setLang(code) {
   if (!LANGUAGES[code]) code = "en";
   currentLang = code;
   try { localStorage.setItem("planhome_lang", code); } catch { /* not saved, still switches */ }
@@ -1263,14 +1263,14 @@ export function setLang(code) {
   document.dispatchEvent(new CustomEvent("planhome:langchange", { detail: { lang: code } }));
 }
 
-export function t(key, fallback = "") {
+function t(key, fallback = "") {
   const langDict = STRINGS[currentLang] || STRINGS.en;
   if (langDict[key] !== undefined) return langDict[key];
   if (STRINGS.en[key] !== undefined) return STRINGS.en[key];
   return fallback || key;
 }
 
-export function applyTranslations(root = document) {
+function applyTranslations(root = document) {
   root.querySelectorAll("[data-i18n]").forEach(el => {
     const key = el.dataset.i18n;
     const txt = t(key);
@@ -1294,7 +1294,7 @@ export function applyTranslations(root = document) {
   });
 }
 
-export function initI18n() {
+function initI18n() {
   currentLang = detectLang();
   document.documentElement.lang = currentLang;
 

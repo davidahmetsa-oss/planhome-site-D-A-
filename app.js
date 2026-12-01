@@ -1,21 +1,19 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { COUNTRIES } from "./countries.js";
-import { initI18n, getLang, t, applyTranslations } from "./i18n.js";
+"use strict";
 
 const cfg = window.PLANHOME_CONFIG || {};
 const $ = s => document.querySelector(s);
 const views = [...document.querySelectorAll("[data-view]")];
-const show = name => views.forEach(v => (v.hidden = v.dataset.view !== name));
+const show = name => {
+  $("[data-startup]").hidden = true;
+  views.forEach(v => (v.hidden = v.dataset.view !== name));
+};
 
-// Demo mode (open app.html#demo or ?demo=1): shows the screens with SAMPLE data, no account, no AI.
-const DEMO = location.hash === "#demo" || location.hash.startsWith("#demo-") || new URLSearchParams(location.search).has("demo");
+// A local file also opens the demo because it has no server API.
+const IS_FILE = location.protocol === "file:";
+const DEMO = IS_FILE || location.hash === "#demo" || location.hash.startsWith("#demo-") || new URLSearchParams(location.search).has("demo");
 const IS_LOCAL = location.hostname === "localhost" || location.hostname === "127.0.0.1";
 let localPreview = false; // set true on localhost when no /api/* serverless backend is running
-const ready = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey);
-// No Supabase yet = guest mode: anyone can try, nothing is saved.
-const GUEST = !ready && !DEMO;
-
-const sb = ready && !DEMO ? createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+let sb = null;
 let session = null;
 let photo = null;  // { dataUrl, base64, mime } main view
 let photo2 = null; // optional other side of the room
@@ -109,9 +107,7 @@ function onSession(s) {
   if (s) {
     $("[data-user-email]").textContent = s.user.email;
     if (wantSave && last) { wantSave = false; saveRoom(); show("results"); }
-    else if (currentView() === "auth" || !started) show("scan");
-  } else if (!started) {
-    show("scan"); // guests go straight to the scanner
+    else if (currentView() === "auth") show("scan");
   }
   started = true;
 }
@@ -180,9 +176,6 @@ async function renameRoom(r) {
 }
 
 async function duplicateRoom(r) {
-  const res = r.result || {};
-  const items = Array.isArray(res.items) ? res.items : [];
-  const total = items.reduce((t, it) => t + (Number(it.price) || 0), 0);
   const newRow = {
     room: `${r.room || "Room"} (copy)`,
     style: r.style, currency: r.currency, country: r.country, city: r.city,
@@ -210,16 +203,8 @@ function getFilteredSortedRows(rows) {
   const sorted = [...filtered];
   if (roomsSort === "newest") sorted.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   else if (roomsSort === "oldest") sorted.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-  else if (roomsSort === "cost-high") sorted.sort((a, b) => {
-    const ta = (Array.isArray(a.result?.items) ? a.result.items : []).reduce((s, i) => s + (Number(i.price) || 0), 0);
-    const tb = (Array.isArray(b.result?.items) ? b.result.items : []).reduce((s, i) => s + (Number(i.price) || 0), 0);
-    return tb - ta;
-  });
-  else if (roomsSort === "cost-low") sorted.sort((a, b) => {
-    const ta = (Array.isArray(a.result?.items) ? a.result.items : []).reduce((s, i) => s + (Number(i.price) || 0), 0);
-    const tb = (Array.isArray(b.result?.items) ? b.result.items : []).reduce((s, i) => s + (Number(i.price) || 0), 0);
-    return ta - tb;
-  });
+  else if (roomsSort === "cost-high") sorted.sort((a, b) => savedRoomTotal(b) - savedRoomTotal(a));
+  else if (roomsSort === "cost-low") sorted.sort((a, b) => savedRoomTotal(a) - savedRoomTotal(b));
   return sorted;
 }
 
@@ -281,7 +266,7 @@ function renderRoomsList() {
   const date = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
   rows.forEach(r => {
     const res = r.result || {};
-    const items = Array.isArray(res.items) ? res.items : [];
+    const items = pricedItems(res, res.req?.currency || r.currency);
     const total = items.reduce((t, it) => t + (Number(it.price) || 0), 0);
     const li = el("li", "roomcard");
     const open = el("button", "roomcard__open");
@@ -334,16 +319,23 @@ function renderRoomsList() {
 
 const currentView = () => (views.find(v => !v.hidden) || {}).dataset?.view;
 
-if (sb) {
-  sb.auth.getSession().then(({ data }) => onSession(data.session));
-  sb.auth.onAuthStateChange((_evt, s) => onSession(s));
-} else if (GUEST) {
+async function initAccount() {
+  if (DEMO) {
+    document.body.prepend(el("div", "demo-banner", "Demo mode: sample results, not real AI. Nothing is saved."));
+    return;
+  }
+  if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+    try {
+      const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+      sb = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+      sb.auth.onAuthStateChange((_event, s) => onSession(s));
+      return;
+    } catch (error) {
+      sb = null;
+      console.error("Could not initialize account access.", error);
+    }
+  }
   document.body.prepend(el("div", "demo-banner", "Free beta: no account needed. Your photo is not saved."));
-  if (!SHARED) show("scan");
-} else {
-  const bar = el("div", "demo-banner", "Demo mode: sample results, not real AI. Nothing is saved.");
-  document.body.prepend(bar);
-  show("scan");
 }
 
 /* ---------- Photo ---------- */
@@ -454,14 +446,18 @@ async function loadSampleRoom(key) {
   const s = SAMPLES[key];
   if (!s) return;
   $("[data-scan-error]").hidden = true;
-  try {
-    const res = await fetch(s.img);
-    const blob = await res.blob();
-    const file = new File([blob], `${key}-sample.jpg`, { type: "image/jpeg" });
-    await loadPhoto(file);
-    usingSample = true;
-  } catch (_) {
-    usingSample = true;
+  const previousPhoto = photo;
+  if (!IS_FILE) {
+    try {
+      const res = await fetch(s.img);
+      if (res.ok) {
+        const file = new File([await res.blob()], `${key}-sample.jpg`, { type: "image/jpeg" });
+        await loadPhoto(file);
+      }
+    } catch { /* The sample can still use its image directly. */ }
+  }
+  usingSample = true;
+  if (photo === previousPhoto) {
     photo = { dataUrl: s.img, base64: "", mime: "image/jpeg" };
     thumbUrl = s.img;
     preview.src = s.img;
@@ -495,7 +491,6 @@ document.querySelectorAll("[data-sample]").forEach(btn => {
   btn.addEventListener("click", () => loadSampleRoom(btn.dataset.sample));
 });
 const sampleMatch = location.hash.match(/sample=(living|bedroom|studio)/);
-if (sampleMatch && !SHARED) loadSampleRoom(sampleMatch[1]);
 
 /* ---------- Country ---------- */
 const CUR = Object.fromEntries(COUNTRIES.map(c => [c[0], c[2]]));
@@ -574,7 +569,13 @@ scanForm.addEventListener("submit", async e => {
     return fail(errEl, "Room size: type both width and length in metres, e.g. 4 and 3.5.");
   if (!body.buyFrom.length) return fail(errEl, "Pick at least one place you like to buy from.");
   if (!body.city) { if (DEMO || IS_LOCAL) body.city = CITY[body.country] || ""; if (!body.city) return fail(errEl, t("err.city", "Type your city so we can find shops and installers near you.")); }
-  if (body.budgetMax <= 0 || body.budgetMax < body.budgetMin) return fail(errEl, "Check your budget: the top number must be bigger.");
+  if (body.budgetMin < 0 || body.budgetMax <= 0 || body.budgetMax < body.budgetMin) {
+    return fail(errEl, "Enter a positive maximum budget at least as large as your minimum.");
+  }
+  if (!Number.isSafeInteger(Math.round(body.budgetMax * 1000))
+      || Math.round(body.budgetMax * 1000) / 1000 !== body.budgetMax || Math.round(body.budgetMin * 1000) / 1000 !== body.budgetMin) {
+    return fail(errEl, "Enter budget amounts with up to three decimal places.");
+  }
 
   show("loading");
   if (DEMO) {
@@ -607,19 +608,36 @@ scanForm.addEventListener("submit", async e => {
 $("[data-again]").addEventListener("click", () => show("scan"));
 
 function money(n, cur) {
-  try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(n); }
+  try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 3 }).format(n); }
   catch { return `${Math.round(n)} ${cur}`; }
+}
+
+function pricedItems(data, currency) {
+  return (Array.isArray(data?.items) ? data.items : []).filter(it => !it.product?.currency || it.product.currency === currency);
+}
+
+function savedRoomTotal(room) {
+  return pricedItems(room.result, room.result?.req?.currency || room.currency)
+    .reduce((total, item) => total + (Number(item.price) || 0), 0);
+}
+
+function remainingForItem(data, req, index) {
+  const spent = data.items.reduce((sum, it, i) => i === index ? sum : sum + (Number(it.price) || 0), 0);
+  return Math.round((req.budgetMax - spent) * 1000) / 1000;
 }
 
 function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   // Demo/preview with the user's own photo: say clearly that this plan is a fixed sample
   let demoNote = $("[data-demo-note]");
   if (!demoNote) {
-    demoNote = el("p", "demo-note", "Preview only: this is a fixed sample plan, not made from your photo. On the live site the AI reads your real room.");
+    demoNote = el("p", "demo-note", "Sample plan. Product examples and prices are for illustration.");
     demoNote.dataset.demoNote = "";
     $("[data-view=results]").prepend(demoNote);
   }
-  demoNote.hidden = !((DEMO || localPreview) && photo?.dataUrl && !usingSample);
+  demoNote.hidden = !(data.sample && !(DEMO && usingSample));
+  const items = pricedItems(data, req.currency);
+  const removed = data.items.length - items.length;
+  if (removed) data = { ...data, items, currencyOmissions: removed };
   const samePlan = Boolean(keepPlace && last && last.data === data);
   last = { data, req };
   const cur = req.currency;
@@ -636,13 +654,20 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   const bar = $("[data-total-bar]");
   bar.style.width = "0%";
   const updateTotal = () => {
-    const total = data.items.reduce((s, it, i) => s + (skipped.has(i) ? 0 : Number(it.price) || 0), 0);
+    const units = data.items.reduce((sum, it, i) => sum + (skipped.has(i) ? 0 : Math.round((Number(it.price) || 0) * 1000)), 0);
+    const total = units / 1000;
     $("[data-total]").textContent = money(total, cur);
     bar.classList.toggle("is-over", total > req.budgetMax);
-    requestAnimationFrame(() => (bar.style.width = Math.min(100, (total / req.budgetMax) * 100) + "%"));
-    $("[data-total-note]").textContent = total > req.budgetMax
-      ? `About ${money(total - req.budgetMax, cur)} over your budget. Untick something you can skip.`
-      : `Inside your ${money(req.budgetMin, cur)}–${money(req.budgetMax, cur)} budget${skipped.size ? ` · ${skipped.size} skipped` : ""}.`;
+    requestAnimationFrame(() => (bar.style.width = Math.min(100, (total / (req.budgetMax || 1)) * 100) + "%"));
+    let budgetNote;
+    if (total > req.budgetMax) budgetNote = `${money(total - req.budgetMax, cur)} over your maximum budget.`;
+    else if (total < req.budgetMin) budgetNote = `${money(req.budgetMin - total, cur)} below your target minimum.`;
+    else budgetNote = `Inside your ${money(req.budgetMin, cur)}–${money(req.budgetMax, cur)} budget.`;
+    const notes = [budgetNote];
+    if (skipped.size) notes.push(`Skipped items: ${skipped.size}.`);
+    if (data.omittedItems) notes.push(`Items omitted because no priced option fit: ${data.omittedItems}.`);
+    if (data.currencyOmissions) notes.push(`Items omitted due to a different currency: ${data.currencyOmissions}.`);
+    $("[data-total-note]").textContent = notes.join(" ");
 
     // Category breakdown
     const catMap = {};
@@ -744,8 +769,13 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
     );
     // Real product badge
     if (it.real && it.product) {
-      // demo data is made up, so never claim a checked price there
-      body.append(el("span", "item__real-badge" + (DEMO ? "" : " is-real"), DEMO ? `Sample product · ${it.product.shop}` : `${t("res.price_checked", "Price checked today")} · ${it.product.shop}`));
+      const date = Date.parse(it.product.checkedAt);
+      const source = data.sample || DEMO || localPreview
+        ? "Sample product"
+        : Number.isFinite(date)
+          ? `${t("res.price_reported", "Price reported")} ${new Intl.DateTimeFormat(getLang(), { dateStyle: "medium" }).format(date)}`
+          : t("res.price_reported", "Price reported");
+      body.append(el("span", "item__real-badge" + (data.sample || DEMO || localPreview ? "" : " is-real"), [source, it.product.shop].filter(Boolean).join(" · ")));
     } else {
       body.append(el("span", "item__real-badge is-estimate", t("res.estimate", "Estimate")));
     }
@@ -900,11 +930,12 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
     acts.append(see, swap);
     body.append(acts);
     // Alternatives row for real products
-    if (it.real && Array.isArray(it.alternatives) && it.alternatives.length) {
+    const alternatives = (Array.isArray(it.alternatives) ? it.alternatives : []).filter(alt => alt.currency === cur);
+    if (it.real && alternatives.length) {
       const altWrap = el("div", "item__alternatives");
       altWrap.append(el("p", "item__alternatives-title", t("res.other_choices", "Other choices")));
       const altRow = el("div", "item__alt-row");
-      it.alternatives.forEach(alt => {
+      alternatives.forEach(alt => {
         const card = el("div", "item__alt-card");
         if (alt.image) {
           const img = el("img");
@@ -917,13 +948,18 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
         cardBody.append(el("span", "", money(alt.price || 0, cur)));
         const useBtn = el("button", "item__alt-use", t("res.use_this", "Use this"));
         useBtn.type = "button";
+        useBtn.disabled = alt.price > remainingForItem(data, req, i);
+        if (useBtn.disabled) useBtn.textContent = "Over budget";
         useBtn.addEventListener("click", () => {
+          if (last?.data !== data || alt.price > remainingForItem(data, req, i)) return;
           afterSrc = ""; // the AI room photo no longer matches the plan
           data.items[i] = {
             ...it,
             name: alt.title || it.name,
-            price: alt.price || it.price,
-            product: { ...it.product, title: alt.title, url: alt.url, shop: alt.shop, price: alt.price, image: alt.image },
+            price: alt.price,
+            size: alt.sizeText || "",
+            product: alt,
+            alternatives: [it.product, ...alternatives.filter(option => option !== alt)].slice(0, 2),
             photo: alt.image ? { url: alt.image, by: alt.shop, byUrl: alt.url, siteUrl: alt.url } : it.photo
           };
           const y = li.getBoundingClientRect().top;
@@ -1096,7 +1132,9 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
     .catch(err => {
       console.error("3D view failed:", err);
       loader.hidden = true;
-      stage.querySelector("[data-room-note]").textContent = t("d3.no_webgl", "Could not start 3D viewer in this browser (WebGL or Three.js CDN unavailable).");
+      stage.querySelector("[data-room-note]").textContent = IS_FILE
+        ? "To use the 3D viewer, open the demo through the local preview server."
+        : t("d3.no_webgl", "Could not start 3D viewer in this browser (WebGL or Three.js CDN unavailable).");
     });
 
   $("[data-move]")?.setAttribute("aria-pressed", "false");
@@ -1126,7 +1164,7 @@ const MODEL3D_TIMEOUT = 180000; // poll for at most 3 minutes, then keep the box
 
 function startModel3d(items) {
   const run = ++model3dRun;     // a newer render cancels the previous run's polling
-  if (DEMO || localPreview) return; // demo / local static preview: Poly Haven + parametric 3D only, no Tripo calls
+  if (DEMO || localPreview || last?.data.sample) return;
   const queue = [];
   items.slice(0, MODEL3D_MAX).forEach((it, i) => {
     const imageUrl = it.real && (it.product?.image || (/^https:\/\//i.test(it.photo?.url || "") ? it.photo.url : "")) || "";
@@ -1365,11 +1403,18 @@ async function swapItem(i, li, btn) {
   btn.disabled = true;
   try {
     let options;
-    if (DEMO || localPreview) {
+    if (DEMO || localPreview || data.sample) {
       await new Promise(r => setTimeout(r, 900));
-      options = [0.7, 1.05].map((f, k) => ({ ...it, name: (k ? "Darker walnut take on: " : "Cheaper pick: ") + it.name, price: Math.round(it.price * f / 10) * 10, why: k ? "Same size, warmer wood tone for a cosier look." : "Same shape and size, simpler finish, lower price." }));
+      options = [0.7, 1.05].map((f, k) => ({
+        ...it,
+        name: (k ? "Darker walnut take on: " : "Cheaper pick: ") + it.name,
+        price: Math.round(it.price * f * 100) / 100,
+        why: k ? "Same size, warmer wood tone for a cosier look." : "Same shape and size, simpler finish, lower price.",
+        real: false,
+        product: null,
+        alternatives: []
+      }));
     } else {
-      const total = data.items.reduce((s, x) => s + (Number(x.price) || 0), 0);
       const res = await fetch("/api/swap", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1378,18 +1423,15 @@ async function swapItem(i, li, btn) {
           others: data.items.filter((_, k) => k !== i).map(x => x.name),
           country: req.country, countryName: req.countryName, city: req.city, currency: req.currency,
           lang: getLang(),
-          style: req.style, room: req.room, buyFrom: req.buyFrom, budgetLeft: Math.max(0, req.budgetMax - total)
+          style: req.style, room: req.room, buyFrom: req.buyFrom, budgetLeft: remainingForItem(data, req, i) - it.price
         })
       });
       const j = await res.json().catch(() => ({}));
-      if (IS_LOCAL && res.status === 404 && !j.error) {
-        localPreview = true;
-        options = [0.7, 1.05].map((f, k) => ({ ...it, name: (k ? "Darker walnut take on: " : "Cheaper pick: ") + it.name, price: Math.round(it.price * f / 10) * 10, why: k ? "Same size, warmer wood tone for a cosier look." : "Same shape and size, simpler finish, lower price." }));
-      } else {
-        if (!res.ok) throw new Error(j.error || `Something went wrong (${res.status}).`);
-        options = j.options;
-      }
+      if (!res.ok) throw new Error(j.error || `Something went wrong (${res.status}).`);
+      options = j.options;
     }
+    options = options.filter(o => o.price > 0 && o.price <= remainingForItem(data, req, i));
+    if (!options.length) throw new Error("No alternatives fit the remaining budget.");
     box.replaceChildren(el("p", "swap__title", "Other choices"));
     options.forEach(o => {
       const card = el("div", "swap__opt");
@@ -1400,6 +1442,7 @@ async function swapItem(i, li, btn) {
       const use = el("button", "btn btn--sm swap__use", "Use this");
       use.type = "button";
       use.addEventListener("click", () => {
+        if (last?.data !== data || o.price > remainingForItem(data, req, i)) return;
         afterSrc = ""; // the AI room photo no longer matches the plan
         data.items[i] = { ...o, photo: null };
         const y = li.getBoundingClientRect().top;
@@ -1737,8 +1780,6 @@ const DEMO_ROOM_PHOTOS = {
   ]
 };
 function sample(req) {
-  const t = req.budgetMax * 0.88;
-  const p = f => Math.round((t * f) / 10) * 10;
   const q = n => encodeURIComponent(n);
   const links = n => [
     { label: "Compare prices online", url: `https://www.google.com/search?tbm=shop&q=${q(n)}` },
@@ -1771,21 +1812,26 @@ function sample(req) {
     ]
   };
   const roomKey = /bed/i.test(req.room) ? "bedroom" : /office/i.test(req.room) ? "office" : "living";
-  const checkedAt = new Date().toISOString();
+  const target = Math.round(Math.max(req.budgetMin, req.budgetMax * 0.88) * 1000);
+  const weights = PLANS[roomKey].reduce((sum, entry) => sum + entry[4], 0);
+  let runningWeight = 0;
+  let allocated = 0;
   const photos = DEMO_ROOM_PHOTOS[roomKey] || DEMO_ROOM_PHOTOS.living;
   const items = PLANS[roomKey].map(([name, category, why, placement, f, sizeText], i) => {
     const shop = demoShops(req, category)[0] || "Furniture stores";
     const imgUrl = photos[i] || null;
-    const dp = { title: name, shop, url: `https://www.google.com/search?q=${q(name + " " + req.city)}`, price: p(f), sizeText, image: imgUrl };
-    return [name, category, why, placement, f, dp];
-  }).map(([name, category, why, placement, f, dp], i) => {
+    runningWeight += f;
+    const next = Math.round(target * runningWeight / weights);
+    const price = (next - allocated) / 1000;
+    allocated = next;
+    const dp = { title: name, shop, url: `https://www.google.com/search?q=${q(name + " " + req.city)}`, price, currency: req.currency, sizeText, image: imgUrl };
     return {
       name: dp.title,
       category, why, placement,
       price: dp.price,
       real: true,
-      product: { title: dp.title, url: dp.url, shop: dp.shop, price: dp.price, currency: req.currency, image: dp.image, sizeText: dp.sizeText, checkedAt },
-      alternatives: i < 3 ? [{ title: `Alternative: ${name}`, url: `https://www.google.com/search?q=${q(name)}`, shop: demoShops(req, category)[0] || "Shop", price: Math.round(p(f) * 0.85), image: dp.image }] : [],
+      product: dp,
+      alternatives: i < 3 ? [{ ...dp, title: `Alternative: ${name}`, price: Math.round(price * 850) / 1000 }] : [],
       links: links(name),
       ...(req.roomW && dp.sizeText ? { size: dp.sizeText, fit: "Sample: on the live site the AI checks the walkway in your room.", fits: true } : {}),
       photo: dp.image ? { url: dp.image, by: dp.shop, byUrl: dp.url, siteUrl: dp.url } : null,
@@ -1800,6 +1846,7 @@ function sample(req) {
     items: items.filter(it => it.shops.some(s => s.name === n)).map(it => it.name)
   }));
   return {
+    sample: true,
     stores,
     summary: `Sample plan for a ${req.room.toLowerCase()} in ${req.city}, ${req.style.toLowerCase()} style. One main piece, storage or surfaces, soft textiles and warm light.`,
     items,
@@ -1811,3 +1858,10 @@ function sample(req) {
     installer: { type: "Furniture assembler + electrician", why: "Flat-pack pieces need assembly; the pendant lamp needs to be wired to the ceiling.", url: `https://www.google.com/maps/search/${q("furniture assembly " + req.city)}` }
   };
 }
+
+if (!SHARED) {
+  show("scan");
+  if (sampleMatch) loadSampleRoom(sampleMatch[1]);
+}
+if (IS_FILE) $("[data-share]").hidden = true;
+initAccount();

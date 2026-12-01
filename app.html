@@ -44,10 +44,10 @@
 
 <main class="wrap appmain" aria-live="polite">
 
-  <!-- Not set up yet -->
-  <section class="view" data-view="setup" hidden>
-    <h1 class="view__title">Almost ready.</h1>
-    <p class="muted">The app isn't connected yet. Add your Supabase details in <code>config.js</code> and your Gemini key on Vercel. Steps are in <code>README.txt</code>.</p>
+  <section class="view" data-startup>
+    <h1 class="view__title">Opening the room planner…</h1>
+    <p class="muted">If this screen stays open, <a href="">reload the planner</a>.</p>
+    <noscript><p>Enable JavaScript to use the room planner.</p></noscript>
   </section>
 
   <!-- Register / log in -->
@@ -368,6 +368,8 @@
 </main>
 
 <script src="config.js"></script>
-<script type="module" src="app.js"></script>
+<script src="countries.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

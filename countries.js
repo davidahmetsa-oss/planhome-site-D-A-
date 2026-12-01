@@ -1,6 +1,6 @@
 // Countries PlanHome works in: [code, name, currency, example city]
 // The server has checked shop lists for some; for the rest the AI searches the web for local shops.
-export const COUNTRIES = [
+const COUNTRIES = [
   ["AL", "Albania", "ALL", "Tirana"], ["DZ", "Algeria", "DZD", "Algiers"], ["AR", "Argentina", "ARS", "Buenos Aires"],
   ["AM", "Armenia", "AMD", "Yerevan"], ["AU", "Australia", "AUD", "Sydney"], ["AT", "Austria", "EUR", "Vienna"],
   ["AZ", "Azerbaijan", "AZN", "Baku"], ["BH", "Bahrain", "BHD", "Manama"], ["BD", "Bangladesh", "BDT", "Dhaka"],

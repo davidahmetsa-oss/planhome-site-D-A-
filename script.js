@@ -1,5 +1,7 @@
 // Landing page interactions. No library, no loader.
 
+initI18n();
+
 // Nav turns solid after the hero
 const nav = document.querySelector("[data-nav]");
 const hero = document.querySelector(".hero");
