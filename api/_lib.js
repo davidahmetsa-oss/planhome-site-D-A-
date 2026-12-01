@@ -31,7 +31,7 @@ const STORES = {
     { name: "Perla Furniture", sells: "Living and bedroom furniture", price: 2 },
     { name: "Saloglu", site: "saloglu.com", sells: "Sofas, armchairs, mattresses", price: 2 },
     { name: "English Home", sells: "Textiles, decor, small furniture", price: 2 },
-    { name: "Trendyol", kind: "online", sells: "Online marketplace, home and decor", price: 1 },
+    { name: "Trendyol", site: "trendyol.com", kind: "online", sells: "Online marketplace, home and decor", price: 1 },
     { name: "Birmarket", site: "birmarket.az", kind: "online", sells: "Online marketplace (was Umico)", price: 1 },
     { name: "Tap.az", site: "tap.az", kind: "used", sells: "Classifieds, new and used", price: 1 },
     { name: "Lalafo.az", site: "lalafo.az", kind: "used", sells: "Classifieds, new and used", price: 1 }
@@ -51,9 +51,9 @@ const STORES = {
     { name: "Sahibinden", site: "sahibinden.com", kind: "used", sells: "Classifieds, new and used", price: 1 }
   ],
   GE: [
-    { name: "JYSK", sells: "Beds, mattresses, textiles, basics", price: 1 },
+    { name: "JYSK", site: "jysk.ge", sells: "Beds, mattresses, textiles, basics", price: 1 },
     { name: "Danish House", sells: "Furniture and home goods", price: 2 },
-    { name: "Embawood", sells: "Flat-pack furniture, sofas, kitchens", price: 2 },
+    { name: "Embawood", site: "embawood.ge", sells: "Flat-pack furniture, sofas, kitchens", price: 2 },
     { name: "MyMarket.ge", site: "mymarket.ge", kind: "online", sells: "Online marketplace, new and used", price: 1 },
     { name: "Lilo Mall", kind: "bazaar", sells: "Huge market near Tbilisi, furniture zone, cash", price: 1 },
     { name: "SS.ge", site: "ss.ge", kind: "used", sells: "Classifieds, new and used", price: 1 }
@@ -69,7 +69,7 @@ const STORES = {
     { name: "IKEA", site: "ikea.com", sells: "Everything for the home", price: 1 },
     { name: "Home Centre", site: "homecentre.com", sells: "Furniture and decor", price: 2 },
     { name: "Danube Home", site: "danubehome.com", sells: "Furniture, decor, outdoor", price: 1 },
-    { name: "Pan Home", sells: "Furniture and decor (was Pan Emirates)", price: 2 },
+    { name: "Pan Home", site: "panemirates.com", sells: "Furniture and decor (was Pan Emirates)", price: 2 },
     { name: "Crate & Barrel", site: "crateandbarrel.me", sells: "Premium furniture and decor", price: 3 },
     { name: "Noon", site: "noon.com", kind: "online", sells: "Online market", price: 1 },
     { name: "Amazon.ae", site: "amazon.ae", kind: "online", sells: "Online market", price: 1 },
@@ -122,7 +122,7 @@ const STORES = {
 // More countries (big, well-known names; kind as above). Verify list: see README "Checking the shop lists".
 const S = (name, kind, sells, price = 1, site) => ({ name, kind, sells, price, ...(site ? { site } : {}) });
 Object.assign(STORES, {
-  SA: [S("Home Centre", "store", "Furniture and decor", 2, "homecentre.com"), S("Abyat", "store", "Home, furniture, DIY", 2), S("SACO", "store", "DIY, storage, tools", 1),
+  SA: [S("Home Centre", "store", "Furniture and decor", 2, "homecentre.com"), S("Abyat", "store", "Home, furniture, DIY", 2, "abyat.com"), S("SACO", "store", "DIY, storage, tools", 1),
        S("Noon", "online", "Online market", 1, "noon.com"), S("Haraj", "used", "Classifieds, new and used", 1, "haraj.com.sa")],
   QA: [S("Home Centre", "store", "Furniture and decor", 2, "homecentre.com"), S("Qatar Living", "used", "Classifieds", 1, "qatarliving.com")],
   KW: [S("Home Centre", "store", "Furniture and decor", 2, "homecentre.com")],
@@ -132,7 +132,7 @@ Object.assign(STORES, {
   IN: [S("Pepperfry", "online", "Online furniture", 2, "pepperfry.com"), S("Urban Ladder", "online", "Online furniture", 2, "urbanladder.com"),
        S("Home Centre", "store", "Furniture and decor", 2, "homecentre.in"), S("Flipkart", "online", "Online market", 1, "flipkart.com"),
        S("OLX India", "used", "Classifieds", 1, "olx.in")],
-  PK: [S("Interwood", "store", "Furniture", 2), S("Habitt", "store", "Furniture and decor", 2), S("Daraz", "online", "Online market", 1, "daraz.pk"),
+  PK: [S("Interwood", "store", "Furniture, kitchens, wardrobes", 2, "interwood.pk"), S("Habitt", "store", "Furniture and decor", 2, "habitt.com"), S("Daraz", "online", "Online market", 1, "daraz.pk"),
        S("OLX Pakistan", "used", "Classifieds", 1, "olx.com.pk")],
   CA: [S("Structube", "store", "Modern furniture", 2, "structube.com"), S("The Brick", "store", "Furniture, mattresses", 2, "thebrick.com"),
        S("Leon's", "store", "Furniture, appliances", 2, "leons.ca"), S("Canadian Tire", "store", "Home, storage, tools", 1, "canadiantire.ca"),
@@ -182,8 +182,8 @@ Object.assign(STORES, {
        S("Mercado Libre", "online", "Online market", 1, "mercadolibre.com.co")],
   JP: [S("Nitori", "store", "Budget furniture, biggest chain", 1, "nitori-net.jp"), S("Muji", "store", "Simple furniture and storage", 2, "muji.com"),
        S("Rakuten", "online", "Online market", 1, "rakuten.co.jp"), S("Mercari", "used", "Second-hand app", 1, "jp.mercari.com")],
-  KR: [S("Hanssem", "store", "Furniture and kitchens", 2, "hanssem.com"), S("Coupang", "online", "Online market", 1, "coupang.com"), S("Karrot", "used", "Local second-hand app", 1)],
-  CN: [S("Taobao", "online", "Online market", 1, "taobao.com"), S("JD.com", "online", "Online market", 1, "jd.com"), S("Xianyu", "used", "Second-hand app", 1)],
+  KR: [S("Hanssem", "store", "Furniture and kitchens", 2, "hanssem.com"), S("Coupang", "online", "Online market", 1, "coupang.com"), S("Karrot", "used", "Local second-hand app", 1, "daangn.com")],
+  CN: [S("Taobao", "online", "Online market", 1, "taobao.com"), S("JD.com", "online", "Online market", 1, "jd.com"), S("Xianyu", "used", "Second-hand app", 1, "goofish.com")],
   SG: [S("Courts", "store", "Furniture, appliances", 2, "courts.com.sg"), S("Castlery", "online", "Online furniture", 2, "castlery.com"),
        S("Shopee", "online", "Online market", 1, "shopee.sg"), S("Lazada", "online", "Online market", 1, "lazada.sg"), S("Carousell", "used", "Second-hand app", 1, "carousell.sg")],
   MY: [S("Courts", "store", "Furniture, appliances", 2, "courts.com.my"), S("Shopee", "online", "Online market", 1, "shopee.com.my"),
@@ -215,6 +215,105 @@ function storeLinks(store, query, c, city) {
   else search = `https://www.google.com/search?q=${encodeURIComponent(`${store.name} ${query} ${city}`)}`;
   return { search, site: store.site ? `https://www.${store.site}` : null, map: maps(`${store.name} ${city}`) };
 }
+
+// The rest of the world (Dec 2026). Big chains, marketplaces and classifieds people really use.
+// Sites only where the domain is well known; small countries fall back to Facebook Marketplace.
+const FB = S("Facebook Marketplace", "used", "Local second-hand and new furniture", 1, "facebook.com/marketplace");
+const JY = site => S("JYSK", "store", "Beds, mattresses, textiles, basics", 1, site);
+const CA_ = S("CoinAfrique", "used", "Classifieds, new and used", 1, "coinafrique.com");
+const E24 = S("Encuentra24", "used", "Classifieds, new and used", 1, "encuentra24.com");
+const SOOQ = S("OpenSooq", "used", "Classifieds, new and used", 1, "opensooq.com");
+const ML = site => S("Mercado Libre", "online", "Biggest online market", 1, site);
+const JIJI = site => S("Jiji", "used", "Classifieds, new and used", 1, site);
+const JUMIA = site => S("Jumia", "online", "Online market", 1, site);
+const DARAZ = site => S("Daraz", "online", "Online market", 1, site);
+Object.assign(STORES, {
+  // Europe
+  AT: [S("XXXLutz", "store", "Big furniture store", 2, "xxxlutz.at"), S("Möbelix", "store", "Budget furniture", 1, "moebelix.at"), S("mömax", "store", "Young, cheap furniture", 1, "moemax.at"),
+       JY("jysk.at"), S("OBI", "store", "DIY, paint, lighting", 1, "obi.at"), S("Hornbach", "store", "DIY, paint, flooring", 1, "hornbach.at"), S("willhaben", "used", "Classifieds, new and used", 1, "willhaben.at")],
+  CH: [S("Pfister", "store", "Furniture and decor", 3, "pfister.ch"), S("Micasa", "store", "Furniture (Migros)", 2, "micasa.ch"), S("Conforama", "store", "Budget furniture", 1, "conforama.ch"),
+       JY("jysk.ch"), S("Galaxus", "online", "Online market", 2, "galaxus.ch"), S("Ricardo", "used", "Auctions, new and used", 1, "ricardo.ch"), S("tutti.ch", "used", "Classifieds", 1, "tutti.ch")],
+  LI: [S("Pfister", "store", "Furniture and decor (Swiss)", 3, "pfister.ch"), S("Galaxus", "online", "Online market", 2, "galaxus.ch"), S("tutti.ch", "used", "Classifieds", 1, "tutti.ch")],
+  LU: [S("IKEA", "store", "Everything for the home", 1, "ikea.com"), S("Amazon", "online", "Online market", 1, "amazon.fr"), FB],
+  MC: [S("IKEA", "store", "Everything for the home (Nice)", 1, "ikea.com"), S("Leboncoin", "used", "Classifieds (France)", 1, "leboncoin.fr")],
+  AD: [S("Leroy Merlin", "store", "DIY, paint (Spain/France)", 1, "leroymerlin.es"), S("Wallapop", "used", "Second-hand app (Spain)", 1, "wallapop.com"), FB],
+  SM: [S("Mondo Convenienza", "store", "Budget furniture (Italy)", 1, "mondoconv.it"), S("Subito", "used", "Classifieds (Italy)", 1, "subito.it")],
+  IE: [S("Harvey Norman", "store", "Furniture, beds, appliances", 2, "harveynorman.ie"), S("DFS", "store", "Sofas", 2, "dfs.ie"), JY("jysk.ie"),
+       S("Woodie's", "store", "DIY, paint, garden", 1, "woodies.ie"), S("DoneDeal", "used", "Classifieds, new and used", 1, "donedeal.ie"), S("Adverts.ie", "used", "Second-hand", 1, "adverts.ie")],
+  DK: [JY("jysk.dk"), S("ILVA", "store", "Furniture and decor", 2, "ilva.dk"), S("Søstrene Grene", "store", "Cheap decor", 1, "sostrenegrene.com"),
+       S("Bauhaus", "store", "DIY, paint", 1, "bauhaus.dk"), S("DBA", "used", "Classifieds, new and used", 1, "dba.dk")],
+  SE: [JY("jysk.se"), S("Mio", "store", "Furniture", 2, "mio.se"), S("Rusta", "store", "Cheap home basics", 1, "rusta.com"), S("Clas Ohlson", "store", "Lighting, storage, tools", 1, "clasohlson.com"),
+       S("Bauhaus", "store", "DIY, paint", 1, "bauhaus.se"), S("Blocket", "used", "Classifieds, new and used", 1, "blocket.se")],
+  NO: [JY("jysk.no"), S("Bohus", "store", "Furniture", 2, "bohus.no"), S("Skeidar", "store", "Furniture", 2, "skeidar.no"), S("Clas Ohlson", "store", "Lighting, storage, tools", 1, "clasohlson.com"),
+       S("FINN.no", "used", "Classifieds, new and used", 1, "finn.no")],
+  FI: [JY("jysk.fi"), S("Asko", "store", "Furniture", 2, "asko.fi"), S("Sotka", "store", "Furniture", 2, "sotka.fi"), S("Clas Ohlson", "store", "Lighting, storage, tools", 1, "clasohlson.com"),
+       S("Tori.fi", "used", "Classifieds, new and used", 1, "tori.fi")],
+  IS: [S("IKEA", "store", "Everything for the home", 1, "ikea.is"), JY("jysk.is"), S("Bland.is", "used", "Classifieds", 1, "bland.is")],
+  EE: [JY("jysk.ee"), S("Bauhof", "store", "DIY, paint", 1, "bauhof.ee"), S("Hansapost", "online", "Online market", 1, "hansapost.ee"), S("Okidoki", "used", "Classifieds", 1, "okidoki.ee")],
+  LV: [JY("jysk.lv"), S("Depo", "store", "DIY, paint, home", 1, "depo.lv"), S("220.lv", "online", "Online market", 1, "220.lv"), S("SS.com", "used", "Classifieds", 1, "ss.com")],
+  LT: [JY("jysk.lt"), S("Senukai", "store", "DIY, home, furniture", 1, "senukai.lt"), S("Pigu.lt", "online", "Online market", 1, "pigu.lt"), S("Skelbiu.lt", "used", "Classifieds", 1, "skelbiu.lt")],
+  SK: [JY("jysk.sk"), S("Möbelix", "store", "Budget furniture", 1, "moebelix.sk"), S("Hornbach", "store", "DIY, paint", 1, "hornbach.sk"), S("Bazoš", "used", "Classifieds", 1, "bazos.sk")],
+  SI: [JY("jysk.si"), S("Lesnina", "store", "Furniture", 2, "lesnina.si"), S("Merkur", "store", "DIY, home", 1, "merkur.si"), S("Bolha", "used", "Classifieds", 1, "bolha.com")],
+  HR: [JY("jysk.hr"), S("Lesnina", "store", "Furniture", 2, "lesnina.hr"), S("Emmezeta", "store", "Furniture and home", 1, "emmezeta.hr"), S("Pevex", "store", "DIY, home", 1, "pevex.hr"),
+       S("Njuškalo", "used", "Classifieds, new and used", 1, "njuskalo.hr")],
+  RS: [JY("jysk.rs"), S("Forma Ideale", "store", "Local furniture maker", 2, "formaideale.rs"), S("Emmezeta", "store", "Furniture and home", 1, "emmezeta.rs"),
+       S("KupujemProdajem", "used", "Classifieds, new and used", 1, "kupujemprodajem.com")],
+  BA: [JY("jysk.ba"), S("OLX.ba", "used", "Classifieds, new and used", 1, "olx.ba"), FB],
+  ME: [S("JYSK", "store", "Beds, textiles, basics", 1), FB],
+  MK: [JY("jysk.mk"), S("Pazar3", "used", "Classifieds", 1, "pazar3.mk"), FB],
+  AL: [JY("jysk.al"), S("Merrjep", "used", "Classifieds", 1, "merrjep.al"), FB],
+  XK: [S("JYSK", "store", "Beds, textiles, basics", 1), FB],
+  BG: [S("IKEA", "store", "Everything for the home", 1, "ikea.bg"), JY("jysk.bg"), S("Praktiker", "store", "DIY, paint", 1, "praktiker.bg"), S("Mr. Bricolage", "store", "DIY, home", 1, "mr-bricolage.bg"),
+       S("eMAG", "online", "Online market", 1, "emag.bg"), S("OLX.bg", "used", "Classifieds", 1, "olx.bg")],
+  GR: [S("IKEA", "store", "Everything for the home", 1, "ikea.gr"), JY("jysk.gr"), S("Leroy Merlin", "store", "DIY, paint", 1, "leroymerlin.gr"), S("Praktiker", "store", "DIY, home", 1, "praktiker.gr"),
+       S("Skroutz", "online", "Price compare + online market", 1, "skroutz.gr"), FB],
+  CY: [S("IKEA", "store", "Everything for the home", 1, "ikea.com.cy"), S("Bazaraki", "used", "Classifieds, new and used", 1, "bazaraki.com"), FB],
+  MT: [S("JYSK", "store", "Beds, textiles, basics", 1), S("MaltaPark", "used", "Classifieds", 1, "maltapark.com"), FB],
+  MD: [JY("jysk.md"), S("999.md", "used", "Classifieds, new and used", 1, "999.md")],
+  BY: [S("OMA", "store", "DIY, home, furniture", 1, "oma.by"), S("Onliner", "online", "Online catalog and shops", 1, "onliner.by"), S("Kufar", "used", "Classifieds, new and used", 1, "kufar.by")],
+  // Middle East and Asia
+  JO: [S("Home Centre", "store", "Furniture and decor", 2, "homecentre.com"), SOOQ],
+  LB: [S("Dubizzle Lebanon", "used", "Classifieds (was OLX)", 1, "dubizzle.com.lb"), FB],
+  IQ: [SOOQ, FB], SY: [SOOQ, FB], YE: [SOOQ, FB], LY: [SOOQ, FB], PS: [SOOQ, FB],
+  IR: [S("Digikala", "online", "Biggest online market", 1, "digikala.com"), S("Divar", "used", "Classifieds, new and used", 1, "divar.ir")],
+  AF: [FB],
+  BD: [S("Hatil", "store", "Furniture", 2, "hatil.com"), S("Otobi", "store", "Furniture", 2, "otobi.com"), DARAZ("daraz.com.bd"), S("Bikroy", "used", "Classifieds", 1, "bikroy.com")],
+  LK: [S("Damro", "store", "Furniture", 1, "damro.lk"), DARAZ("daraz.lk"), S("ikman", "used", "Classifieds", 1, "ikman.lk")],
+  NP: [DARAZ("daraz.com.np"), S("Hamrobazar", "used", "Classifieds", 1, "hamrobazaar.com"), FB],
+  BT: [FB], MV: [FB], MM: [FB], LA: [FB], BN: [FB], TL: [FB], TM: [FB],
+  KH: [S("Khmer24", "used", "Classifieds, new and used", 1, "khmer24.com"), FB],
+  MN: [S("Unegui.mn", "used", "Classifieds", 1, "unegui.mn"), FB],
+  TW: [S("IKEA", "store", "Everything for the home", 1, "ikea.com.tw"), S("HOLA", "store", "Home and decor", 2), S("Shopee", "online", "Online market", 1, "shopee.tw"), FB],
+  HK: [S("IKEA", "store", "Everything for the home", 1, "ikea.com.hk"), S("Pricerite", "store", "Small-flat furniture, storage", 1, "pricerite.com.hk"),
+       S("HKTVmall", "online", "Online market", 1, "hktvmall.com"), S("Carousell", "used", "Second-hand app", 1, "carousell.com.hk")],
+  MO: [S("IKEA", "store", "Everything for the home", 1), FB],
+  KG: [S("Lalafo", "used", "Classifieds, new and used", 1, "lalafo.kg"), FB],
+  TJ: [S("JYSK", "store", "Beds, textiles, basics", 1), S("Somon.tj", "used", "Classifieds", 1, "somon.tj")],
+  // Africa
+  DZ: [S("Ouedkniss", "used", "Classifieds, new and used", 1, "ouedkniss.com"), FB],
+  TN: [S("Tayara", "used", "Classifieds, new and used", 1, "tayara.tn"), FB],
+  GH: [JUMIA("jumia.com.gh"), JIJI("jiji.com.gh"), FB],
+  UG: [JUMIA("jumia.ug"), JIJI("jiji.ug"), FB],
+  TZ: [JIJI("jiji.co.tz"), FB],
+  ET: [JIJI("jiji.com.et"), FB],
+  CI: [JUMIA("jumia.ci"), CA_, FB],
+  SN: [CA_, FB], CM: [CA_, FB], BJ: [CA_, FB], TG: [CA_, FB], ML: [CA_, FB], BF: [CA_, FB], GN: [CA_, FB], GA: [CA_, FB], CG: [CA_, FB], CD: [CA_, FB],
+  NE: [CA_, FB], TD: [CA_, FB], CF: [FB], MR: [FB], GM: [FB], GW: [FB], SL: [FB], LR: [FB], CV: [FB], ST: [FB], GQ: [FB],
+  RW: [FB], BI: [FB], ZM: [FB], ZW: [FB], MW: [FB], MZ: [FB], AO: [FB], NA: [FB], BW: [FB], LS: [FB], SZ: [FB], MG: [FB], MU: [FB], SC: [FB], KM: [FB],
+  SD: [FB], SS: [FB], SO: [FB], ER: [FB], DJ: [FB],
+  // Americas
+  PE: [S("Sodimac", "store", "DIY, furniture, home", 1, "sodimac.com.pe"), S("Promart", "store", "DIY, home", 1, "promart.pe"), S("Falabella", "online", "Department store and online", 2, "falabella.com.pe"), ML("mercadolibre.com.pe")],
+  UY: [S("Sodimac", "store", "DIY, furniture, home", 1, "sodimac.com.uy"), ML("mercadolibre.com.uy")],
+  EC: [ML("mercadolibre.com.ec"), FB], VE: [ML("mercadolibre.com.ve"), FB], BO: [FB], PY: [FB],
+  GT: [S("Cemaco", "store", "Home, furniture, DIY", 2, "cemaco.com"), E24, FB],
+  CR: [E24, FB], PA: [E24, FB], HN: [E24, FB], SV: [E24, FB], NI: [E24, FB],
+  DO: [S("IKEA", "store", "Everything for the home", 1, "ikea.com.do"), S("Corotos", "used", "Classifieds, new and used", 1, "corotos.com.do"), FB],
+  PR: [S("IKEA", "store", "Everything for the home", 1), S("The Home Depot", "store", "DIY, paint, storage", 1, "homedepot.com"), S("Amazon", "online", "Online market", 1, "amazon.com"), FB],
+  CU: [S("Revolico", "used", "Classifieds", 1, "revolico.com")],
+  HT: [FB], JM: [FB], TT: [FB], BB: [FB], BS: [FB], BZ: [FB], GY: [FB], SR: [FB], AG: [FB], DM: [FB], GD: [FB], KN: [FB], LC: [FB], VC: [FB],
+  // Pacific
+  FJ: [FB], PG: [FB], WS: [FB], TO: [FB], VU: [FB]
+});
 
 // Checked shops for a country (IKEA added wherever it sells)
 const KINDS = ["store", "online", "bazaar", "used"];
