@@ -13,6 +13,9 @@ export const LANGUAGES = {
 
 const STRINGS = {
   "en": {
+    "err.city": "Type your city so we can find shops and installers near you.",
+    "res.local_preview": "Local preview without AI key: slide to compare your photo with the 3D plan. Deploy on Vercel with GEMINI_API_KEY to edit your actual photo.",
+    "d3.no_webgl": "Could not start 3D viewer in this browser (WebGL or Three.js unavailable).",
     "nav.myrooms": "My rooms",
     "nav.login": "Log in",
     "nav.signout": "Sign out",
@@ -185,6 +188,9 @@ const STRINGS = {
     "res.wishlist_empty": "Tap the heart on any item to save it here."
   },
   "az": {
+    "err.city": "Yaxınlıqdakı mağaza və ustaları tapmaq üçün şəhərinizi yazın.",
+    "res.local_preview": "AI açarı olmadan yerli baxış: şəklinizi 3D planla müqayisə etmək üçün sürüşdürün. Real şəkli dəyişmək üçün Vercel-də GEMINI_API_KEY əlavə edin.",
+    "d3.no_webgl": "Bu brauzerdə 3D baxış açılmadı (WebGL və ya Three.js yoxdur).",
     "nav.myrooms": "Otaqlarım",
     "nav.login": "Daxil ol",
     "nav.signout": "Çıxış",
@@ -357,6 +363,9 @@ const STRINGS = {
     "res.wishlist_empty": "Bura saxlamaq üçün istənilən məhsuldakı ürək işarəsinə toxunun."
   },
   "tr": {
+    "err.city": "Yakındaki mağaza ve ustaları bulmamız için şehrinizi yazın.",
+    "res.local_preview": "AI anahtarı olmadan yerel önizleme: fotoğrafınızı 3D planla karşılaştırmak için kaydırın. Gerçek fotoğrafı düzenlemek için Vercel'e GEMINI_API_KEY ekleyin.",
+    "d3.no_webgl": "Bu tarayıcıda 3D görüntüleyici başlatılamadı (WebGL veya Three.js yok).",
     "nav.myrooms": "Odalarım",
     "nav.login": "Giriş yap",
     "nav.signout": "Çıkış",
@@ -529,6 +538,9 @@ const STRINGS = {
     "res.wishlist_empty": "Buraya kaydetmek için herhangi bir üründeki kalp simgesine dokunun."
   },
   "ru": {
+    "err.city": "Укажите город, чтобы мы нашли магазины и мастеров рядом.",
+    "res.local_preview": "Локальный просмотр без ключа AI: двигайте ползунок, чтобы сравнить фото с 3D-планом. Для правки фото добавьте GEMINI_API_KEY в Vercel.",
+    "d3.no_webgl": "Не удалось запустить 3D в этом браузере (нет WebGL или Three.js).",
     "nav.myrooms": "Мои комнаты",
     "nav.login": "Войти",
     "nav.signout": "Выйти",
@@ -701,6 +713,9 @@ const STRINGS = {
     "res.wishlist_empty": "Нажмите на сердечко на любом товаре, чтобы сохранить его сюда."
   },
   "de": {
+    "err.city": "Gib deine Stadt ein, damit wir Läden und Handwerker in deiner Nähe finden.",
+    "res.local_preview": "Lokale Vorschau ohne KI-Schlüssel: Schieben, um dein Foto mit dem 3D-Plan zu vergleichen. Für echte Fotobearbeitung GEMINI_API_KEY in Vercel setzen.",
+    "d3.no_webgl": "3D-Ansicht konnte in diesem Browser nicht starten (WebGL oder Three.js fehlt).",
     "nav.myrooms": "Meine Räume",
     "nav.login": "Anmelden",
     "nav.signout": "Abmelden",
@@ -873,6 +888,9 @@ const STRINGS = {
     "res.wishlist_empty": "Tippen Sie auf das Herz bei einem Artikel, um ihn hier zu speichern."
   },
   "fr": {
+    "err.city": "Indiquez votre ville pour trouver des magasins et artisans près de chez vous.",
+    "res.local_preview": "Aperçu local sans clé IA : glissez pour comparer votre photo au plan 3D. Ajoutez GEMINI_API_KEY sur Vercel pour modifier la vraie photo.",
+    "d3.no_webgl": "Impossible de lancer la vue 3D dans ce navigateur (WebGL ou Three.js indisponible).",
     "nav.myrooms": "Mes pièces",
     "nav.login": "Connexion",
     "nav.signout": "Déconnexion",
@@ -1045,6 +1063,9 @@ const STRINGS = {
     "res.wishlist_empty": "Appuyez sur le cœur d'un article pour l'enregistrer ici."
   },
   "es": {
+    "err.city": "Escribe tu ciudad para encontrar tiendas e instaladores cerca de ti.",
+    "res.local_preview": "Vista local sin clave de IA: desliza para comparar tu foto con el plan 3D. Añade GEMINI_API_KEY en Vercel para editar tu foto real.",
+    "d3.no_webgl": "No se pudo iniciar el visor 3D en este navegador (sin WebGL o Three.js).",
     "nav.myrooms": "Mis habitaciones",
     "nav.login": "Iniciar sesión",
     "nav.signout": "Cerrar sesión",

@@ -9,6 +9,8 @@ const show = name => views.forEach(v => (v.hidden = v.dataset.view !== name));
 
 // Demo mode (open app.html#demo or ?demo=1): shows the screens with SAMPLE data, no account, no AI.
 const DEMO = location.hash === "#demo" || location.hash.startsWith("#demo-") || new URLSearchParams(location.search).has("demo");
+const IS_LOCAL = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+let localPreview = false; // set true on localhost when no /api/* serverless backend is running
 const ready = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey);
 // No Supabase yet = guest mode: anyone can try, nothing is saved.
 const GUEST = !ready && !DEMO;
@@ -447,7 +449,7 @@ const SAMPLES = {
 };
 
 let usingSample = false; // demo "after" picture only matches the sample room photo
-let lastSkipped = null, lastItemsFilter = "all", afterSrc = ""; // state kept across a language switch
+let lastSkipped = null, lastItemsFilter = "all", afterSrc = "", afterTimer = 0; // state kept across a language switch
 async function loadSampleRoom(key) {
   const s = SAMPLES[key];
   if (!s) return;
@@ -467,6 +469,7 @@ async function loadSampleRoom(key) {
     $("[data-drop-empty]").hidden = true;
   }
   $("#room").value = s.room;
+  if (!$("#city").value.trim()) $("#city").value = CITY[countrySel.value] || "";
   $("#rw").value = s.w;
   $("#rl").value = s.l;
   $("#rw").dispatchEvent(new Event("input"));
@@ -570,7 +573,7 @@ scanForm.addEventListener("submit", async e => {
   if ((body.roomW || body.roomL) && !(body.roomW >= 1 && body.roomW <= 30 && body.roomL >= 1 && body.roomL <= 30))
     return fail(errEl, "Room size: type both width and length in metres, e.g. 4 and 3.5.");
   if (!body.buyFrom.length) return fail(errEl, "Pick at least one place you like to buy from.");
-  if (!body.city) { if (DEMO) body.city = CITY[body.country]; else return fail(errEl, "Type your city so we can find shops and installers near you."); }
+  if (!body.city) { if (DEMO || IS_LOCAL) body.city = CITY[body.country] || ""; if (!body.city) return fail(errEl, t("err.city", "Type your city so we can find shops and installers near you.")); }
   if (body.budgetMax <= 0 || body.budgetMax < body.budgetMin) return fail(errEl, "Check your budget: the top number must be bigger.");
 
   show("loading");
@@ -586,6 +589,11 @@ scanForm.addEventListener("submit", async e => {
       body: JSON.stringify(body)
     });
     const data = await res.json().catch(() => ({}));
+    if (IS_LOCAL && res.status === 404 && !data.error) {
+      localPreview = true;
+      renderResults(sample(body), body);
+      return;
+    }
     if (!res.ok) throw new Error(data.error || `Something went wrong (${res.status}).`);
     const { image2, ...req } = body; // keep the request small for saving and sharing
     renderResults(data, req);
@@ -611,7 +619,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
     demoNote.dataset.demoNote = "";
     $("[data-view=results]").prepend(demoNote);
   }
-  demoNote.hidden = !(DEMO && photo?.dataUrl && !usingSample);
+  demoNote.hidden = !((DEMO || localPreview) && photo?.dataUrl && !usingSample);
   const samePlan = Boolean(keepPlace && last && last.data === data);
   last = { data, req };
   const cur = req.currency;
@@ -871,8 +879,22 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
     const see = el("button", "item__3d", t("res.see_3d", "See it in 3D"));
     see.type = "button";
     see.addEventListener("click", () => {
+      const stage = $("[data-room3d]");
+      if (room3d?.getCameraView?.() === "top") {
+        room3d.setCameraView("iso");
+        stage?.querySelectorAll("[data-cam]").forEach(b => b.classList.toggle("is-on", b.dataset.cam === "iso"));
+      }
+      const bareBtn = stage?.querySelector("[data-bare]");
+      if (bareBtn?.classList.contains("is-active")) {
+        room3d?.toggleBare(false);
+        bareBtn.classList.remove("is-active");
+        bareBtn.setAttribute("aria-pressed", "false");
+      }
       room3d?.select(i);
-      $("[data-room3d]").scrollIntoView({ behavior: "smooth", block: "center" });
+      if (stage) {
+        const y = stage.getBoundingClientRect().top + window.scrollY - 80;
+        window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+      }
     });
     const acts = el("div", "item__acts");
     acts.append(see, swap);
@@ -1053,8 +1075,29 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
       setTone(planTone ? "plan" : "light");
       skipped.forEach(i => room3d.setOff(i, true));
       startModel3d(data.items); // boxes are drawn; real product models swap in when ready
+      if ((DEMO || localPreview) && !usingSample && photo?.dataUrl && !afterSrc) {
+        clearTimeout(afterTimer);
+        afterTimer = setTimeout(() => {
+          const cmp = $("[data-after-cmp]");
+          if (!room3d || afterSrc || !cmp?.hidden) return;
+          const cap = cmp.querySelector("figcaption");
+          if (cap) cap.textContent = t("res.local_preview", "Local preview without AI key: slide to compare your photo with the 3D plan. Deploy on Vercel with GEMINI_API_KEY to edit your actual photo.");
+          const snap = room3d.snapshot(`${req.room} in ${req.city}`, $("[data-total]")?.textContent || "");
+          $("[data-after-img]").src = snap;
+          afterSrc = snap;
+          $("[data-after-range]").value = "50";
+          $("[data-after-top]").style.clipPath = "inset(0 0 0 50%)";
+          cmp.style.setProperty("--x", "50%");
+          cmp.hidden = false;
+          $("[data-after-btn]").hidden = true;
+        }, 1200);
+      }
     })
-    .catch(() => { loader.hidden = true; stage.hidden = true; }); // no WebGL / offline: list still works
+    .catch(err => {
+      console.error("3D view failed:", err);
+      loader.hidden = true;
+      stage.querySelector("[data-room-note]").textContent = t("d3.no_webgl", "Could not start 3D viewer in this browser (WebGL or Three.js CDN unavailable).");
+    });
 
   $("[data-move]")?.setAttribute("aria-pressed", "false");
   $("[data-reset]").hidden = true;
@@ -1083,7 +1126,7 @@ const MODEL3D_TIMEOUT = 180000; // poll for at most 3 minutes, then keep the box
 
 function startModel3d(items) {
   const run = ++model3dRun;     // a newer render cancels the previous run's polling
-  if (DEMO) return;             // demo mode: boxes only, no Tripo calls
+  if (DEMO || localPreview) return; // demo / local static preview: Poly Haven + parametric 3D only, no Tripo calls
   const queue = [];
   items.slice(0, MODEL3D_MAX).forEach((it, i) => {
     const imageUrl = it.real && (it.product?.image || (/^https:\/\//i.test(it.photo?.url || "") ? it.photo.url : "")) || "";
@@ -1187,25 +1230,47 @@ function renderStores(data, req) {
 
 /* ---------- AI "after" photo of the user's own room ---------- */
 function setupAfter(req) {
+  clearTimeout(afterTimer);
   const box = $("[data-after]");
   const cmp = $("[data-after-cmp]");
   const err = $("[data-after-error]");
   const btn = $("[data-after-btn]");
-  const beforeSrc = photo?.dataUrl || (DEMO ? "images/hero-before.jpg" : "");
+  const beforeSrc = photo?.dataUrl || (DEMO || localPreview ? "images/hero-before.jpg" : "");
   box.hidden = !beforeSrc;
   cmp.hidden = true; err.hidden = true;
-  btn.hidden = false; btn.disabled = false; btn.textContent = "Make my room photo";
+  btn.hidden = false; btn.disabled = false; btn.textContent = t("res.after_btn", "Make my room photo");
   if (!beforeSrc) return;
   $("[data-after-before]").src = beforeSrc;
+  const showCmp = (src, caption) => {
+    $("[data-after-img]").src = src;
+    afterSrc = src;
+    const cap = cmp.querySelector("figcaption");
+    if (cap && caption) cap.textContent = caption;
+    $("[data-after-range]").value = "50";
+    $("[data-after-top]").style.clipPath = "inset(0 0 0 50%)";
+    cmp.style.setProperty("--x", "50%");
+    cmp.hidden = false;
+    btn.hidden = true;
+  };
+  // In sample preview mode, immediately reveal the combined Before / After room makeover slider
+  if ((DEMO || localPreview) && usingSample) {
+    showCmp("images/hero-after.jpg");
+  }
   btn.onclick = async () => {
     err.hidden = true;
     btn.disabled = true; btn.textContent = "Making your room photo…";
     try {
-      let src;
-      if (DEMO) {
-        if (!usingSample && photo?.dataUrl) throw new Error("This preview has no real AI, so it can't change your own photo. On the live site it makes the picture from your room. Try a sample room to see how it looks.");
-        await new Promise(r => setTimeout(r, 1500));
-        src = "images/hero-after.jpg";
+      let src, cap = "";
+      const fallbackAfter = () => {
+        if (!usingSample && photo?.dataUrl && room3d) {
+          cap = t("res.local_preview", "Local preview without AI key: slide to compare your photo with the 3D plan. Deploy on Vercel with GEMINI_API_KEY to edit your actual photo.");
+          return room3d.snapshot(`${req.room} in ${req.city}`, $("[data-total]")?.textContent || "");
+        }
+        return "images/hero-after.jpg";
+      };
+      if (DEMO || localPreview) {
+        await new Promise(r => setTimeout(r, 900));
+        src = fallbackAfter();
       } else {
         const { data } = last;
         const res = await fetch("/api/after", {
@@ -1218,13 +1283,15 @@ function setupAfter(req) {
           })
         });
         const j = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(j.error || `Something went wrong (${res.status}).`);
-        src = j.image;
+        if (IS_LOCAL && res.status === 404 && !j.error) {
+          localPreview = true;
+          src = fallbackAfter();
+        } else {
+          if (!res.ok) throw new Error(j.error || `Something went wrong (${res.status}).`);
+          src = j.image;
+        }
       }
-      $("[data-after-img]").src = src;
-      afterSrc = src;
-      cmp.hidden = false;
-      btn.hidden = true;
+      showCmp(src, cap);
     } catch (e) {
       fail(err, e.message);
       btn.disabled = false; btn.textContent = "Try again";
@@ -1298,7 +1365,7 @@ async function swapItem(i, li, btn) {
   btn.disabled = true;
   try {
     let options;
-    if (DEMO) {
+    if (DEMO || localPreview) {
       await new Promise(r => setTimeout(r, 900));
       options = [0.7, 1.05].map((f, k) => ({ ...it, name: (k ? "Darker walnut take on: " : "Cheaper pick: ") + it.name, price: Math.round(it.price * f / 10) * 10, why: k ? "Same size, warmer wood tone for a cosier look." : "Same shape and size, simpler finish, lower price." }));
     } else {
@@ -1315,8 +1382,13 @@ async function swapItem(i, li, btn) {
         })
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || `Something went wrong (${res.status}).`);
-      options = j.options;
+      if (IS_LOCAL && res.status === 404 && !j.error) {
+        localPreview = true;
+        options = [0.7, 1.05].map((f, k) => ({ ...it, name: (k ? "Darker walnut take on: " : "Cheaper pick: ") + it.name, price: Math.round(it.price * f / 10) * 10, why: k ? "Same size, warmer wood tone for a cosier look." : "Same shape and size, simpler finish, lower price." }));
+      } else {
+        if (!res.ok) throw new Error(j.error || `Something went wrong (${res.status}).`);
+        options = j.options;
+      }
     }
     box.replaceChildren(el("p", "swap__title", "Other choices"));
     options.forEach(o => {
@@ -1358,7 +1430,7 @@ moveBtn.addEventListener("click", () => {
   room3d?.setMoveMode(on);
   $("[data-room-note]").textContent = on
     ? "Drag furniture across the floor. Or tap a price, then use the arrow keys."
-    : "Simple 3D model of your plan, not your exact room. Tap a price to see details.";
+    : t("d3.note", "Drag piece to move · Drag background to orbit 360° · Scroll to zoom · Press R to rotate");
 });
 $("[data-reset]").addEventListener("click", () => { room3d?.resetLayout(); $("[data-reset]").hidden = true; });
 
@@ -1564,7 +1636,7 @@ askForm.addEventListener("submit", async e => {
   askInput.value = "";
   try {
     let answer;
-    if (DEMO) {
+    if (DEMO || localPreview) {
       await new Promise(r => setTimeout(r, 900));
       answer = "Demo answer: swap the oak coffee table for a 70 cm pine one with a light oil finish. Same round shape keeps the walkway clear, and it saves about a third of the price. Put the savings toward a second lamp.";
     } else {
@@ -1579,8 +1651,13 @@ askForm.addEventListener("submit", async e => {
         })
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || `Something went wrong (${res.status}).`);
-      answer = j.answer;
+      if (IS_LOCAL && res.status === 404 && !j.error) {
+        localPreview = true;
+        answer = "Demo answer: swap the oak coffee table for a 70 cm pine one with a light oil finish. Same round shape keeps the walkway clear, and it saves about a third of the price. Put the savings toward a second lamp.";
+      } else {
+        if (!res.ok) throw new Error(j.error || `Something went wrong (${res.status}).`);
+        answer = j.answer;
+      }
     }
     wait.textContent = answer;
     wait.classList.remove("is-wait");
@@ -1632,7 +1709,33 @@ function demoShops(req, category) {
   const ok = pick.filter(n => want.includes(DEMO_AZ[n][0]));
   return ok.length ? ok : pick.slice(0, 1);
 }
-const DEMO_PHOTOS = ["1590251024078-8a6d9f90b02d", "1692262089751-7e26b69ad8d1", null, "1759244328661-9f8b9d0e7737", "1630567034321-8acd5e482fa5", "1556597243-3e1b4a3449a4"];
+const uPhoto = id => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=400&h=400&q=70`;
+const phPhoto = id => `https://cdn.polyhaven.com/asset_img/thumbs/${id}.png?width=400`;
+const DEMO_ROOM_PHOTOS = {
+  living: [
+    uPhoto("1590251024078-8a6d9f90b02d"),
+    uPhoto("1692262089751-7e26b69ad8d1"),
+    uPhoto("1631510083755-11ecb5172d81"),
+    uPhoto("1759244328661-9f8b9d0e7737"),
+    uPhoto("1630567034321-8acd5e482fa5"),
+    uPhoto("1556597243-3e1b4a3449a4")
+  ],
+  bedroom: [
+    phPhoto("old_bed_frame"),
+    phPhoto("side_table_01"),
+    uPhoto("1631510083755-11ecb5172d81"),
+    phPhoto("modern_wooden_cabinet"),
+    uPhoto("1630567034321-8acd5e482fa5"),
+    uPhoto("1759244328661-9f8b9d0e7737")
+  ],
+  office: [
+    phPhoto("metal_office_desk"),
+    phPhoto("modern_arm_chair_01"),
+    phPhoto("wooden_display_shelves_01"),
+    uPhoto("1759244328661-9f8b9d0e7737"),
+    phPhoto("potted_plant_02")
+  ]
+};
 function sample(req) {
   const t = req.budgetMax * 0.88;
   const p = f => Math.round((t * f) / 10) * 10;
@@ -1644,7 +1747,7 @@ function sample(req) {
   // Demo plans follow the room type. Generic sample products: no real brand names, no fake ratings or stock.
   const PLANS = {
     bedroom: [
-      ["Upholstered double bed, oatmeal linen 160 x 200", "Beds", "A soft headboard makes the bed the calm centre of the room.", "Headboard against the main wall", .42, "168 × 215 cm"],
+      ["Metal double bed frame, matte black 160 x 200", "Beds", "A simple metal frame keeps the room light and open.", "Headboard against the main wall", .42, "168 × 215 cm"],
       ["Oak nightstand with drawer, pair", "Tables", "Space for a lamp, phone and book on both sides.", "One each side of the bed", .12, "45 × 40 cm"],
       ["Cream wool rug, 160 x 230 cm", "Textiles", "Warm floor when you get out of bed.", "Under the lower two-thirds of the bed", .14, "160 × 230 cm"],
       ["Two-door wardrobe, white oak", "Storage", "Gets clothes off the chair and the floor.", "On the wall opposite the window", .2, "100 × 58 × 200 cm"],
@@ -1669,10 +1772,11 @@ function sample(req) {
   };
   const roomKey = /bed/i.test(req.room) ? "bedroom" : /office/i.test(req.room) ? "office" : "living";
   const checkedAt = new Date().toISOString();
+  const photos = DEMO_ROOM_PHOTOS[roomKey] || DEMO_ROOM_PHOTOS.living;
   const items = PLANS[roomKey].map(([name, category, why, placement, f, sizeText], i) => {
     const shop = demoShops(req, category)[0] || "Furniture stores";
-    const dp = { title: name, shop, url: `https://www.google.com/search?q=${q(name + " " + req.city)}`, price: p(f), sizeText,
-      image: roomKey === "living" && DEMO_PHOTOS[i] ? `https://images.unsplash.com/photo-${DEMO_PHOTOS[i]}?auto=format&fit=crop&w=400&h=400&q=70` : null };
+    const imgUrl = photos[i] || null;
+    const dp = { title: name, shop, url: `https://www.google.com/search?q=${q(name + " " + req.city)}`, price: p(f), sizeText, image: imgUrl };
     return [name, category, why, placement, f, dp];
   }).map(([name, category, why, placement, f, dp], i) => {
     return {
@@ -1681,7 +1785,7 @@ function sample(req) {
       price: dp.price,
       real: true,
       product: { title: dp.title, url: dp.url, shop: dp.shop, price: dp.price, currency: req.currency, image: dp.image, sizeText: dp.sizeText, checkedAt },
-      alternatives: i < 3 ? [{ title: `Alternative: ${name}`, url: `https://www.google.com/search?q=${q(name)}`, shop: demoShops(req, category)[0] || "Shop", price: Math.round(p(f) * 0.85), image: roomKey === "living" && DEMO_PHOTOS[i] ? `https://images.unsplash.com/photo-${DEMO_PHOTOS[i]}?auto=format&fit=crop&w=400&h=400&q=70` : null }] : [],
+      alternatives: i < 3 ? [{ title: `Alternative: ${name}`, url: `https://www.google.com/search?q=${q(name)}`, shop: demoShops(req, category)[0] || "Shop", price: Math.round(p(f) * 0.85), image: dp.image }] : [],
       links: links(name),
       ...(req.roomW && dp.sizeText ? { size: dp.sizeText, fit: "Sample: on the live site the AI checks the walkway in your room.", fits: true } : {}),
       photo: dp.image ? { url: dp.image, by: dp.shop, byUrl: dp.url, siteUrl: dp.url } : null,

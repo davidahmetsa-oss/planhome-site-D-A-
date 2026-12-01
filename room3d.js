@@ -484,15 +484,15 @@ function build(stage, items, { money, city, onSelect, walls, dims, onMoved }) {
     const off = (a > 1.3 && camMode !== "top" && camMode !== "walk") ? baseS * 0.55 : 0;
     Object.assign(cam, { left: -baseS * a - off, right: baseS * a - off, top: baseS, bottom: -baseS });
     if (camMode === "top") {
+      cam.up.set(0, 0, -1);
       cam.position.set(0, 14, 0);
       cam.lookAt(0, 0, 0);
-      cam.up.set(0, 0, -1);
     } else if (camMode === "walk") {
       aimWalk();
     } else {
+      cam.up.set(0, 1, 0);
       cam.position.set(9, 7.5, 9);
       cam.lookAt(0, 1.1, 0);
-      cam.up.set(0, 1, 0);
     }
     cam.updateProjectionMatrix();
     pcam.aspect = a;
@@ -783,8 +783,8 @@ function build(stage, items, { money, city, onSelect, walls, dims, onMoved }) {
     if (!showDimensions) dimsEl.replaceChildren();
     return showDimensions;
   }
-  function toggleBare() {
-    bareRoom = !bareRoom;
+  function toggleBare(force) {
+    bareRoom = typeof force === "boolean" ? force : !bareRoom;
     if (bareRoom) {
       card.hidden = true;
     } else {
@@ -802,6 +802,7 @@ function build(stage, items, { money, city, onSelect, walls, dims, onMoved }) {
     setFloor,
     setLighting,
     setCameraView,
+    getCameraView() { return camMode; },
     rotateSelected,
     toggleFullscreen,
     toggleDimensions,
