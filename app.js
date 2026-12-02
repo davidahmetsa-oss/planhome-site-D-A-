@@ -15,6 +15,7 @@ const IS_LOCAL = location.hostname === "localhost" || location.hostname === "127
 let localPreview = false; // set true on localhost when no /api/* serverless backend is running
 let sb = null;
 let session = null;
+let authUser = null; // cookie-backed user from /api/auth
 let photo = null;  // { dataUrl, base64, mime } main view
 let photo2 = null; // optional other side of the room
 let thumbUrl = "";  // small picture shown for saved rooms
@@ -28,7 +29,13 @@ const SHARED = location.hash.startsWith("#plan="); // opened from a share link
 initI18n();
 document.addEventListener("planhome:langchange", () => {
   applyTranslations();
-  if (authBtn) authBtn.textContent = mode === "signup" ? t("auth.submit_signup", "Create account") : t("auth.submit_login", "Log in");
+  if (authBtn) {
+    authBtn.textContent = mode === "signup"
+      ? t("auth.submit_signup", "Create account")
+      : mode === "forgot"
+        ? t("auth.submit_forgot", "Send reset link")
+        : t("auth.submit_login", "Log in");
+  }
   if (last) renderResults(last.data, last.req, { keepPlace: true });
 });
 
@@ -37,76 +44,158 @@ const authForm = $("[data-auth-form]");
 const authErr = $("[data-auth-error]");
 const authOk = $("[data-auth-ok]");
 const authBtn = $("[data-auth-submit]");
+const authTabs = $("[data-auth-tabs]");
+const authPwdField = $("[data-auth-pwd-field]");
+const authPwdHelp = $("[data-auth-pwd-help]");
+const authForgotBtn = $("[data-auth-forgot]");
+const authBackBtn = $("[data-auth-back]");
+const authResendBtn = $("[data-auth-resend]");
 let mode = "signup";
 
-authForm.querySelectorAll("[data-mode]").forEach(tab => {
-  tab.addEventListener("click", () => {
-    mode = tab.dataset.mode;
-    authForm.querySelectorAll("[data-mode]").forEach(t => {
-      const on = t === tab;
-      t.classList.toggle("is-on", on);
-      t.setAttribute("aria-selected", on);
-    });
-    authForm.querySelector("[data-signup-only]").hidden = mode !== "signup";
-    $("#password").autocomplete = mode === "signup" ? "new-password" : "current-password";
-    authBtn.textContent = mode === "signup" ? t("auth.submit_signup", "Create account") : t("auth.submit_login", "Log in");
-    authErr.hidden = true;
-    authOk.hidden = true;
+function setAuthMode(nextMode) {
+  mode = nextMode;
+  authForm.querySelectorAll("[data-mode]").forEach(btn => {
+    const on = btn.dataset.mode === mode;
+    btn.classList.toggle("is-on", on);
+    btn.setAttribute("aria-selected", on);
   });
+  const isSignup = mode === "signup";
+  const isLogin = mode === "login";
+  const isForgot = mode === "forgot";
+
+  if (authTabs) authTabs.hidden = isForgot;
+  authForm.querySelector("[data-signup-only]").hidden = !isSignup;
+  if (authPwdField) authPwdField.hidden = isForgot;
+  if (authPwdHelp) authPwdHelp.hidden = !isSignup;
+  if (authForgotBtn) authForgotBtn.hidden = !isLogin;
+  if (authBackBtn) authBackBtn.hidden = !isForgot;
+  if (authResendBtn) authResendBtn.hidden = true;
+  $("#password").required = !isForgot;
+  $("#password").autocomplete = isSignup ? "new-password" : "current-password";
+  authBtn.textContent = isSignup
+    ? t("auth.submit_signup", "Create account")
+    : isForgot
+      ? t("auth.submit_forgot", "Send reset link")
+      : t("auth.submit_login", "Log in");
+  authErr.hidden = true;
+  authOk.hidden = true;
+}
+
+authForm.querySelectorAll("[data-mode]").forEach(tab => {
+  tab.addEventListener("click", () => setAuthMode(tab.dataset.mode));
+});
+authForgotBtn?.addEventListener("click", () => setAuthMode("forgot"));
+authBackBtn?.addEventListener("click", () => setAuthMode("login"));
+
+authResendBtn?.addEventListener("click", async () => {
+  const email = $("#email").value.trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) return fail(authErr, "Please enter a real email address.");
+  authResendBtn.disabled = true;
+  try {
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: "resend-verification", email })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Could not resend confirmation email.");
+    authErr.hidden = true;
+    authOk.textContent = data.message || "Check your email for the confirmation link.";
+    authOk.hidden = false;
+  } catch (err) {
+    fail(authErr, err.message);
+  } finally {
+    authResendBtn.disabled = false;
+  }
 });
 
 authForm.addEventListener("submit", async e => {
   e.preventDefault();
-  if (!sb) return show("scan"); // demo mode: skip real sign-up
+  if (DEMO || localPreview) return show("scan");
   authErr.hidden = true;
   authOk.hidden = true;
-  const email = $("#email").value.trim();
+  if (authResendBtn) authResendBtn.hidden = true;
+  const email = $("#email").value.trim().toLowerCase();
   const password = $("#password").value;
   const name = $("#name").value.trim();
 
   if (!/^\S+@\S+\.\S+$/.test(email)) return fail(authErr, "Please enter a real email address.");
-  if (password.length < 8) return fail(authErr, "Password needs at least 8 characters.");
+  if (mode !== "forgot" && password.length < 8) return fail(authErr, "Password needs at least 8 characters.");
 
   authBtn.disabled = true;
-  authBtn.textContent = mode === "signup" ? "Creating account…" : "Logging in…";
+  authBtn.textContent = mode === "signup"
+    ? "Creating account…"
+    : mode === "forgot"
+      ? "Sending reset link…"
+      : "Logging in…";
   try {
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: mode, email, password, name })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (data.code === "unverified" && authResendBtn) authResendBtn.hidden = false;
+      throw new Error(data.error || "Something went wrong. Please try again.");
+    }
     if (mode === "signup") {
-      const { data, error } = await sb.auth.signUp({
-        email, password,
-        options: { data: { name }, emailRedirectTo: location.origin + location.pathname }
-      });
-      if (error) throw error;
-      if (!data.session) {
-        authOk.textContent = "Check your email and click the link to confirm. Then come back and log in.";
-        authOk.hidden = false;
-      }
+      authOk.textContent = data.message || "Check your email and click the link to confirm. Then come back and log in.";
+      authOk.hidden = false;
+      if (authResendBtn) authResendBtn.hidden = false;
+      $("#password").value = "";
+    } else if (mode === "forgot") {
+      authOk.textContent = data.message || "If an account exists for that email, we sent a password reset link.";
+      authOk.hidden = false;
     } else {
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+      authUser = data.user || { email };
+      if (data.supabaseSession && sb) {
+        await sb.auth.setSession(data.supabaseSession).catch(() => {});
+      }
+      onSession(session || (authUser ? { user: authUser } : null));
     }
   } catch (err) {
     fail(authErr, friendly(err.message));
   } finally {
     authBtn.disabled = false;
-    authBtn.textContent = mode === "signup" ? "Create account" : "Log in";
+    authBtn.textContent = mode === "signup"
+      ? t("auth.submit_signup", "Create account")
+      : mode === "forgot"
+        ? t("auth.submit_forgot", "Send reset link")
+        : t("auth.submit_login", "Log in");
   }
 });
 
-$("[data-signout]").addEventListener("click", () => sb?.auth.signOut());
-$("[data-login]").addEventListener("click", () => { wantSave = false; show("auth"); });
+$("[data-signout]").addEventListener("click", async () => {
+  await fetch("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ action: "logout" })
+  }).catch(() => {});
+  await sb?.auth.signOut().catch(() => {});
+  authUser = null;
+  onSession(null);
+  setAuthMode("login");
+  show("auth");
+});
+$("[data-login]").addEventListener("click", () => { wantSave = false; setAuthMode("login"); show("auth"); });
 $("[data-skip-auth]").addEventListener("click", () => show(last ? "results" : "scan"));
 
 let started = false;
 function onSession(s) {
-  session = s;
-  $("[data-user]").hidden = !s;
-  $("[data-login]").hidden = Boolean(s);
-  $("[data-myrooms]").hidden = !s;
-  $("[data-save-cta]").hidden = Boolean(s) || !last;
+  session = s && s.access_token ? s : null;
+  const activeUser = session?.user || authUser;
+  $("[data-user]").hidden = !activeUser;
+  $("[data-login]").hidden = Boolean(activeUser);
+  $("[data-myrooms]").hidden = !session;
+  $("[data-save-cta]").hidden = Boolean(session) || !last;
   if (SHARED && !started) { started = true; return; }
-  if (s) {
-    $("[data-user-email]").textContent = s.user.email;
-    if (wantSave && last) { wantSave = false; saveRoom(); show("results"); }
+  if (activeUser) {
+    $("[data-user-email]").textContent = activeUser.email;
+    if (wantSave && last && session) { wantSave = false; saveRoom(); show("results"); }
     else if (currentView() === "auth") show("scan");
   }
   started = true;
@@ -324,6 +413,17 @@ async function initAccount() {
     document.body.prepend(el("div", "demo-banner", "Demo mode: sample results, not real AI. Nothing is saved."));
     return;
   }
+  if (!IS_FILE) {
+    try {
+      const res = await fetch("/api/auth", { credentials: "same-origin" });
+      if (res.status === 404 && IS_LOCAL) {
+        localPreview = true;
+      } else if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        authUser = data.authenticated && data.user ? data.user : null;
+      }
+    } catch { /* ignore network errors during init */ }
+  }
   if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
     try {
       const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -335,7 +435,10 @@ async function initAccount() {
       console.error("Could not initialize account access.", error);
     }
   }
-  document.body.prepend(el("div", "demo-banner", "Free beta: no account needed. Your photo is not saved."));
+  onSession(null);
+  if (!authUser) {
+    document.body.prepend(el("div", "demo-banner", "Free beta: sign in to save your rooms, or skip and try right away."));
+  }
 }
 
 /* ---------- Photo ---------- */

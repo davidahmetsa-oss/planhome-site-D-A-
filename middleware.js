@@ -1,11 +1,11 @@
 // Vercel Routing Middleware.
 // Landing page is public. The app (app.html) and the paid APIs need the ph_auth cookie,
-// which /api/login gives to anyone who enters an email (no password, no email check).
+// which /api/auth gives after signing in (or verifying email / resetting password).
 // To switch the gate off completely: set ACCESS_MODE=open on Vercel and redeploy.
 
 const PUBLIC_PATHS = new Set([
   "/", "/index", "/index.html", "/404", "/404.html",
-  "/login.html", "/login", "/api/login",
+  "/login.html", "/login", "/api/login", "/api/auth",
   "/styles.css", "/script.js", "/i18n.js", "/build3d.js",
   "/manifest.json", "/favicon.svg", "/logo.svg", "/robots.txt", "/sitemap.xml"
 ]);

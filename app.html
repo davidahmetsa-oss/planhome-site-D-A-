@@ -60,7 +60,7 @@
     </div>
 
     <form class="panel form" data-auth-form novalidate>
-      <div class="tabs" role="tablist" aria-label="Account">
+      <div class="tabs" role="tablist" aria-label="Account" data-auth-tabs>
         <button type="button" role="tab" class="tab is-on" aria-selected="true" data-mode="signup" data-i18n="auth.register">Register</button>
         <button type="button" role="tab" class="tab" aria-selected="false" data-mode="login" data-i18n="auth.login">Log in</button>
       </div>
@@ -73,14 +73,19 @@
         <label for="email" data-i18n="auth.email">Email</label>
         <input id="email" name="email" type="email" autocomplete="email" required spellcheck="false">
       </div>
-      <div class="field">
-        <label for="password" data-i18n="auth.password">Password</label>
+      <div class="field" data-auth-pwd-field>
+        <div class="field__head">
+          <label for="password" data-i18n="auth.password">Password</label>
+          <button type="button" class="auth__link" data-auth-forgot data-i18n="auth.forgot" hidden>Forgot password?</button>
+        </div>
         <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
-        <small class="help" data-i18n="auth.pwd_help">At least 8 characters.</small>
+        <small class="help" data-auth-pwd-help data-i18n="auth.pwd_help">At least 8 characters.</small>
       </div>
       <p class="error" data-auth-error role="alert" hidden></p>
       <button class="btn btn--ink btn--wide" type="submit" data-auth-submit data-i18n="auth.submit_signup">Create account</button>
       <p class="ok" data-auth-ok hidden></p>
+      <button type="button" class="auth__link auth__center" data-auth-resend data-i18n="auth.resend" hidden>Resend confirmation email</button>
+      <button type="button" class="auth__link auth__center" data-auth-back data-i18n="auth.back_login" hidden>← Back to log in</button>
     </form>
   </section>
 
