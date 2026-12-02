@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in — PlanHome</title>
+  <title>Start planning — PlanHome</title>
   <meta name="theme-color" content="#F4F1EA">
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -87,7 +87,7 @@
       font-size: 13.5px;
       font-weight: 600;
     }
-    input[type="password"] {
+    input[type="email"] {
       width: 100%;
       padding: 12px 14px;
       font: 400 16px var(--sans);
@@ -98,7 +98,7 @@
       outline: none;
       transition: border-color 0.15s, box-shadow 0.15s;
     }
-    input[type="password"]:focus {
+    input[type="email"]:focus {
       border-color: var(--olive);
       box-shadow: 0 0 0 3px rgba(63, 78, 51, 0.14);
     }
@@ -126,6 +126,8 @@
       line-height: 1.4;
     }
     .error[hidden] { display: none; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .fine { margin: 14px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); text-align: center; }
   </style>
 </head>
 <body>
@@ -134,18 +136,23 @@
       <img src="/logo.svg" alt="" width="32" height="32">
       <span class="wordmark" translate="no">Plan<em>Home</em></span>
     </div>
-    <p class="kicker">Private preview</p>
-    <h1>Enter preview password.</h1>
-    <p class="lead">PlanHome is private while we finish testing. Ask the team for access.</p>
+    <p class="kicker">Free to try</p>
+    <h1>Start planning your room.</h1>
+    <p class="lead">Enter your email to open PlanHome. No password, no card.</p>
 
     <form data-login-form novalidate>
       <div class="field">
-        <label for="pw">Password</label>
-        <input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+        <label for="pw">Email</label>
+        <input id="pw" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" placeholder="name@gmail.com" required autofocus>
+      </div>
+      <div class="hp" aria-hidden="true">
+        <label for="website">Website</label>
+        <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
       </div>
       <p class="error" data-error role="alert" hidden></p>
-      <button class="btn" type="submit" data-submit>Continue</button>
+      <button class="btn" type="submit" data-submit>Start planning</button>
     </form>
+    <p class="fine">We only use your email to send PlanHome updates. You can unsubscribe any time.</p>
   </main>
 
   <script>
@@ -155,41 +162,41 @@
     const submitBtn = document.querySelector("[data-submit]");
 
     function safeNext() {
-      const next = new URLSearchParams(location.search).get("next") || "/";
-      return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+      const next = new URLSearchParams(location.search).get("next") || "/app.html";
+      return next.startsWith("/") && !next.startsWith("//") ? next : "/app.html";
     }
 
     form.addEventListener("submit", async e => {
       e.preventDefault();
       errEl.hidden = true;
-      const password = pwInput.value;
-      if (!password) {
-        errEl.textContent = "Please enter the password.";
+      const email = pwInput.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        errEl.textContent = "Please enter a valid email, like name@gmail.com.";
         errEl.hidden = false;
         pwInput.focus();
         return;
       }
 
       submitBtn.disabled = true;
-      submitBtn.textContent = "Checking…";
+      submitBtn.textContent = "Opening…";
       try {
         const res = await fetch("/api/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ password })
+          body: JSON.stringify({ email, website: document.getElementById("website").value })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           throw new Error(data.error || "Could not sign in. Please try again.");
         }
-        location.replace(safeNext());
+        location.replace(safeNext() + (location.hash || ""));
       } catch (err) {
         errEl.textContent = err.message;
         errEl.hidden = false;
         pwInput.select();
         submitBtn.disabled = false;
-        submitBtn.textContent = "Continue";
+        submitBtn.textContent = "Start planning";
       }
     });
   </script>
