@@ -5,7 +5,8 @@
 
 const PUBLIC_PATHS = new Set([
   "/", "/index", "/index.html", "/404", "/404.html",
-  "/login.html", "/login", "/api/login", "/api/auth",
+  "/login.html", "/login", "/api/auth",
+  "/partner", "/partner.html", "/api/partner",
   "/styles.css", "/script.js", "/i18n.js", "/build3d.js",
   "/manifest.json", "/favicon.svg", "/logo.svg", "/robots.txt", "/sitemap.xml"
 ]);

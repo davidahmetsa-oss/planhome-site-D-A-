@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Work with PlanHome</title>
+  <meta name="description" content="List your store on PlanHome, join as an installer, or send us a message.">
+  <meta name="theme-color" content="#F4F1EA">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cream: #F4F1EA; --paper: #FBF9F4; --ink: #1C1C19; --muted: #5C5A52;
+      --line: #E3DEC3; --olive: #3F4E33; --olive-dark: #2F3B26;
+      --serif: "Fraunces", Georgia, serif; --sans: "Geist", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { background: var(--cream); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; padding: 28px 16px 64px; }
+    .card { max-width: 560px; margin: 0 auto; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 30px 26px; box-shadow: 0 18px 40px -24px rgba(28,28,25,.25); }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); margin-bottom: 22px; }
+    .wordmark { font: 600 22px/1 var(--serif); letter-spacing: -.02em; }
+    .wordmark em { font-style: italic; font-weight: 400; color: var(--olive); }
+    .kicker { margin: 0 0 8px; font: 600 11.5px/1 var(--sans); text-transform: uppercase; letter-spacing: .12em; color: var(--olive); }
+    h1 { font: 400 30px/1.1 var(--serif); letter-spacing: -.025em; margin: 0 0 10px; text-wrap: balance; }
+    .lead { margin: 0 0 22px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--cream); border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 22px; }
+    .tabs button { font: 600 13.5px var(--sans); color: var(--muted); background: none; border: 0; border-radius: 9px; padding: 10px 6px; cursor: pointer; touch-action: manipulation; }
+    .tabs button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgba(28,28,25,.12); }
+    .tabs button:focus-visible, .btn:focus-visible, .chip input:focus-visible + span { outline: 2px solid var(--olive); outline-offset: 2px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 480px) { .row { grid-template-columns: 1fr; } h1 { font-size: 27px; } }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    label, .legend { font-size: 13.5px; font-weight: 600; }
+    .opt { font-weight: 400; color: var(--muted); }
+    input[type=text], input[type=email], input[type=tel], textarea {
+      width: 100%; padding: 12px 14px; font: 400 16px var(--sans); color: var(--ink); background: #fff;
+      border: 1px solid var(--line); border-radius: 10px; outline: none; transition: border-color .15s, box-shadow .15s;
+    }
+    textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
+    input:focus, textarea:focus { border-color: var(--olive); box-shadow: 0 0 0 3px rgba(63,78,51,.14); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+    .chip { position: relative; }
+    .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+    .chip span { display: inline-block; padding: 8px 12px; font-size: 13.5px; border: 1px solid var(--line); border-radius: 999px; background: #fff; transition: background-color .15s, border-color .15s, color .15s; }
+    .chip input:checked + span { background: var(--olive); border-color: var(--olive); color: var(--paper); }
+    .btn { width: 100%; margin-top: 6px; padding: 14px 18px; font: 600 15px var(--sans); color: var(--paper); background: var(--ink); border: 0; border-radius: 999px; cursor: pointer; transition: background-color .15s, transform .1s; touch-action: manipulation; }
+    .btn:hover:not(:disabled) { background: var(--olive-dark); }
+    .btn:active:not(:disabled) { transform: scale(.99); }
+    .btn:disabled { opacity: .65; cursor: wait; }
+    .error { margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; background: #FDECEA; color: #8A1F11; font-size: 13.5px; line-height: 1.4; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .fine { margin: 14px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); text-align: center; }
+    .done { text-align: center; padding: 10px 0; }
+    .done .tick { width: 56px; height: 56px; border-radius: 50%; background: var(--olive); color: var(--paper); display: grid; place-items: center; margin: 0 auto 16px; }
+    .done a { color: var(--olive); font-weight: 600; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <a class="brand" href="/"><img src="/logo.svg" alt="" width="32" height="32"><span class="wordmark" translate="no">Plan<em>Home</em></span></a>
+
+    <section data-form-view>
+      <p class="kicker" data-kicker>For stores</p>
+      <h1 data-title>List your store on PlanHome.</h1>
+      <p class="lead" data-lead>Tell us about your shop. People see furniture in their own room first, then we send them to shops that sell it.</p>
+
+      <div class="tabs" role="group" aria-label="What is this about?">
+        <button type="button" data-type="store" aria-pressed="true">Store</button>
+        <button type="button" data-type="installer" aria-pressed="false">Installer</button>
+        <button type="button" data-type="contact" aria-pressed="false">Other</button>
+      </div>
+
+      <form data-form novalidate>
+        <div class="row">
+          <div class="field">
+            <label for="name">Your name</label>
+            <input id="name" name="name" type="text" autocomplete="name" required>
+          </div>
+          <div class="field" data-only="store installer">
+            <label for="business" data-business-label>Store name</label>
+            <input id="business" name="business" type="text" autocomplete="organization">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" placeholder="name@gmail.com…" required>
+          </div>
+          <div class="field">
+            <label for="phone">Phone or WhatsApp <span class="opt">(optional)</span></label>
+            <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel">
+          </div>
+        </div>
+        <div class="row" data-only="store installer">
+          <div class="field">
+            <label for="country">Country</label>
+            <input id="country" name="country" type="text" autocomplete="country-name">
+          </div>
+          <div class="field">
+            <label for="city">City</label>
+            <input id="city" name="city" type="text" autocomplete="address-level2">
+          </div>
+        </div>
+        <div class="field" data-only="store installer">
+          <label for="link">Website or Instagram <span class="opt">(optional)</span></label>
+          <input id="link" name="link" type="text" inputmode="url" spellcheck="false" autocomplete="url" placeholder="@yourshop or yourshop.com…">
+        </div>
+
+        <div class="field" data-only="store">
+          <span class="legend">What do you sell?</span>
+          <div class="chips">
+            <label class="chip"><input type="checkbox" name="services" value="Furniture"><span>Furniture</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Lighting"><span>Lighting</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Rugs & textiles"><span>Rugs &amp; textiles</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Decor"><span>Decor</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Kitchen & bath"><span>Kitchen &amp; bath</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Second-hand"><span>Second-hand</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Online only"><span>Online only</span></label>
+          </div>
+        </div>
+        <div class="field" data-only="installer">
+          <span class="legend">What do you do?</span>
+          <div class="chips">
+            <label class="chip"><input type="checkbox" name="services" value="Furniture assembly"><span>Furniture assembly</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Curtains & blinds"><span>Curtains &amp; blinds</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Lighting & electrical"><span>Lighting &amp; electrical</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Painting"><span>Painting</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Plumbing"><span>Plumbing</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Full renovation"><span>Full renovation</span></label>
+            <label class="chip"><input type="checkbox" name="services" value="Interior design"><span>Interior design</span></label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="message" data-message-label>Anything else? <span class="opt">(optional)</span></label>
+          <textarea id="message" name="message" maxlength="3000"></textarea>
+        </div>
+
+        <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+        <p class="error" data-error role="alert" aria-live="polite" hidden></p>
+        <button class="btn" type="submit" data-submit>Send</button>
+        <p class="fine">We only use these details to reply to you. No spam.</p>
+      </form>
+    </section>
+
+    <section class="done" data-done-view hidden aria-live="polite">
+      <div class="tick" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h1>Thanks, we got it.</h1>
+      <p class="lead">We sent a copy to your email and will reply within a few working days.</p>
+      <p><a href="/">Back to PlanHome</a></p>
+    </section>
+  </main>
+
+  <script>
+    const COPY = {
+      store: { kicker: "For stores", title: "List your store on PlanHome.", lead: "Tell us about your shop. People see furniture in their own room first, then we send them to shops that sell it.", business: "Store name", message: 'Anything else? <span class="opt">(optional)</span>', send: "Send" },
+      installer: { kicker: "For installers", title: "Join PlanHome as an installer.", lead: "Get jobs from people who already know what they bought and where it goes.", business: "Business or trade name", message: 'Anything else? <span class="opt">(optional)</span>', send: "Send" },
+      contact: { kicker: "Contact", title: "Send us a message.", lead: "Questions, ideas, problems with the site. We read everything.", business: "", message: "Message", send: "Send message" }
+    };
+    const form = document.querySelector("[data-form]");
+    const errEl = document.querySelector("[data-error]");
+    const submitBtn = document.querySelector("[data-submit]");
+    let type = "store";
+
+    function setType(t) {
+      type = COPY[t] ? t : "store";
+      const c = COPY[type];
+      document.querySelector("[data-kicker]").textContent = c.kicker;
+      document.querySelector("[data-title]").textContent = c.title;
+      document.querySelector("[data-lead]").textContent = c.lead;
+      document.querySelector("[data-business-label]").textContent = c.business;
+      document.querySelector("[data-message-label]").innerHTML = c.message;
+      submitBtn.textContent = c.send;
+      document.querySelectorAll("[data-type]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.type === type)));
+      document.querySelectorAll("[data-only]").forEach(el => { el.hidden = !el.dataset.only.split(" ").includes(type); });
+      errEl.hidden = true;
+      const u = new URL(location.href); u.searchParams.set("type", type); history.replaceState(null, "", u);
+    }
+    document.querySelectorAll("[data-type]").forEach(b => b.addEventListener("click", () => setType(b.dataset.type)));
+    setType(new URLSearchParams(location.search).get("type") || "store");
+
+    function fail(msg, field) {
+      errEl.textContent = msg; errEl.hidden = false;
+      if (field) document.getElementById(field)?.focus();
+    }
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      errEl.hidden = true;
+      const v = id => document.getElementById(id).value.trim();
+      const payload = {
+        type, name: v("name"), email: v("email"), phone: v("phone"), message: v("message"), website: v("website"),
+        business: type === "contact" ? "" : v("business"),
+        country: type === "contact" ? "" : v("country"),
+        city: type === "contact" ? "" : v("city"),
+        link: type === "contact" ? "" : v("link"),
+        services: [...form.querySelectorAll(`[data-only="${type}"] input[name=services]:checked`)].map(i => i.value)
+      };
+      if (!payload.name) return fail("Please enter your name.", "name");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email)) return fail("Please enter a valid email, like name@gmail.com.", "email");
+      if (type !== "contact" && !payload.business) return fail(type === "store" ? "Please enter your store name." : "Please enter your business or trade name.", "business");
+      if (type !== "contact" && !payload.country) return fail("Please enter your country.", "country");
+      if (type !== "contact" && !payload.city) return fail("Please enter your city.", "city");
+      if (type === "contact" && !payload.message) return fail("Please write a message.", "message");
+
+      submitBtn.disabled = true; submitBtn.textContent = "Sending…";
+      try {
+        const res = await fetch("/api/partner", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not send. Please try again.");
+        document.querySelector("[data-form-view]").hidden = true;
+        document.querySelector("[data-done-view]").hidden = false;
+        window.scrollTo(0, 0);
+      } catch (err) {
+        fail(err.message);
+        submitBtn.disabled = false; submitBtn.textContent = COPY[type].send;
+      }
+    });
+  </script>
+</body>
+</html>
