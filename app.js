@@ -1147,7 +1147,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
     bareBtn.setAttribute("aria-pressed", "false");
   }
 
-  import("./room3d.js")
+  import("./plan2d.js")
     .then(m => {
       loader.hidden = true;
       const toneOf = t => (t === "plan" ? planTone : m.TONES[t]);
