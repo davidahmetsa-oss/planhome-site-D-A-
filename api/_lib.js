@@ -378,27 +378,76 @@ function cleanItem(i) {
   };
 }
 
-// Ask Gemini. grounded = live Google Search. Returns parsed JSON or null.
-async function geminiJson(key, model, parts, grounded) {
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+// ---------- AI provider ----------
+// OPENAI_API_KEY set  -> OpenAI (Responses API). Model: OPENAI_MODEL (default gpt-5.4-mini).
+// else GEMINI_API_KEY -> Google Gemini.          Model: GEMINI_MODEL (default gemini-3.5-flash-lite).
+function aiConfig() {
+  const { OPENAI_API_KEY, OPENAI_MODEL, GEMINI_API_KEY, GEMINI_MODEL } = process.env;
+  if (OPENAI_API_KEY) return { provider: "openai", key: OPENAI_API_KEY, model: OPENAI_MODEL || "gpt-5.4-mini" };
+  if (GEMINI_API_KEY) return { provider: "gemini", key: GEMINI_API_KEY, model: GEMINI_MODEL || "gemini-3.5-flash-lite" };
+  return null;
+}
+const AI_MISSING = "Server not set up yet (add OPENAI_API_KEY on Vercel).";
+
+// Gemini-style parts -> OpenAI Responses input content
+function toOpenAIContent(parts) {
+  return parts.map(p => {
+    if (p.text != null) return { type: "input_text", text: p.text };
+    const d = p.inline_data || p.inlineData;
+    if (d) return { type: "input_image", image_url: `data:${d.mime_type || d.mimeType || "image/jpeg"};base64,${d.data}` };
+    return null;
+  }).filter(Boolean);
+}
+function openAIText(j) {
+  return (j?.output || []).filter(o => o.type === "message")
+    .flatMap(o => o.content || []).filter(c => c.type === "output_text").map(c => c.text || "").join("");
+}
+
+// Ask the AI. parts = [{text}, {inline_data:{mime_type,data}}]. grounded = live web search.
+// json = ask for a JSON object. Returns the raw answer text.
+async function aiText(ai, parts, { grounded = false, json = false, maxTokens = 0, temperature = 0.6, signal } = {}) {
+  if (ai.provider === "openai") {
+    const r = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${ai.key}` },
+      signal,
+      body: JSON.stringify({
+        model: ai.model,
+        input: [{ role: "user", content: toOpenAIContent(parts) }],
+        reasoning: { effort: "low" },
+        ...(grounded ? { tools: [{ type: "web_search" }] } : {}),
+        ...(json && !grounded ? { text: { format: { type: "json_object" } } } : {}),
+        ...(maxTokens ? { max_output_tokens: maxTokens + 2000 } : {})  // reasoning tokens count too
+      })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`OpenAI ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+    return openAIText(j);
+  }
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${ai.model}:generateContent`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": ai.key },
+    signal,
     body: JSON.stringify({
       contents: [{ role: "user", parts }],
-      ...(grounded
-        ? { tools: [{ google_search: {} }], generationConfig: { temperature: 0.6 } }
-        : { generationConfig: { response_mime_type: "application/json", temperature: 0.6 } })
+      ...(grounded ? { tools: [{ google_search: {} }, ...(json === "url" ? [{ url_context: {} }] : [])] } : {}),
+      generationConfig: { temperature, ...(json && !grounded ? { response_mime_type: "application/json" } : {}), ...(maxTokens ? { maxOutputTokens: maxTokens } : {}) }
     })
   });
-  const j = await r.json();
+  const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Gemini ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
-  const text = j?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+  return j?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+}
+
+// Ask the AI for JSON. Returns parsed JSON or null.
+async function aiJson(ai, parts, grounded) {
+  const text = await aiText(ai, parts, { grounded, json: true });
   return safeJson(text) || safeJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
 }
 
-// Search for a real product using Gemini google_search + url_context.
+// Search for a real product with the AI's live web search.
 // Returns array of checked candidates or empty array on failure/timeout.
-async function searchRealProduct(key, model, query, countryName, city, kinds, maxPrice, maxWidthCm, maxDepthCm, timeoutMs = 20000, { currency, shops } = {}) {
+async function searchRealProduct(ai, query, countryName, city, kinds, maxPrice, maxWidthCm, maxDepthCm, timeoutMs = 20000, { currency, shops } = {}) {
   const kindWords = kinds.map(k => KIND_WORDS[k]).join(", ");
   const prompt = `Find up to 5 real product pages for "${query}" sold in ${city}, ${countryName}.
 Only from: ${kindWords}.${shops ? ` Prefer these known shops if they sell this kind of item: ${shops}.` : ""}
@@ -411,19 +460,7 @@ Return ONLY JSON (no markdown):
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        tools: [{ google_search: {} }, { url_context: {} }],
-        generationConfig: { temperature: 0.4 }
-      })
-    });
-    if (!r.ok) return [];
-    const j = await r.json();
-    const text = j?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+    const text = await aiText(ai, [{ text: prompt }], { grounded: true, json: "url", temperature: 0.4, signal: controller.signal });
     const parsed = safeJson(text) || safeJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     if (!parsed || !Array.isArray(parsed.products)) return [];
 
@@ -516,4 +553,4 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-module.exports = { country, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, STORES, maps, directory, buildItem, cleanItem, geminiJson, searchRealProduct, overLimit, productKey, str, safeJson, body, cleanCity, send };
+module.exports = { country, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, STORES, maps, directory, buildItem, cleanItem, aiConfig, AI_MISSING, aiText, aiJson, searchRealProduct, overLimit, productKey, str, safeJson, body, cleanCity, send };

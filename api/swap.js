@@ -1,17 +1,16 @@
 // Vercel serverless function: POST /api/swap
 // Two other choices for one item in a plan, same job, about the same price.
 // Body: { item:{name,category,price,placement}, others:[names], country, city, currency, style, room, budgetLeft }
-// Env: GEMINI_API_KEY (required), GEMINI_MODEL (optional), DAILY_SWAP_LIMIT (optional, default 40)
+// Env: OPENAI_API_KEY (or GEMINI_API_KEY), OPENAI_MODEL (optional), DAILY_SWAP_LIMIT (optional, default 40)
 
-const { country: makeCountry, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, buildItem, cleanItem, geminiJson, overLimit, str, body: readBody, cleanCity, send } = require("./_lib");
+const { country: makeCountry, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, buildItem, cleanItem, aiConfig, AI_MISSING, aiJson, overLimit, str, body: readBody, cleanCity, send } = require("./_lib");
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const LIMIT = Number(process.env.DAILY_SWAP_LIMIT || 40);
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST." });
-  const { GEMINI_API_KEY } = process.env;
-  if (!GEMINI_API_KEY) return send(res, 500, { error: "Server not set up yet (add GEMINI_API_KEY on Vercel)." });
+  const AI = aiConfig();
+  if (!AI) return send(res, 500, { error: AI_MISSING });
   if (overLimit(req, "swap", LIMIT)) return send(res, 429, { error: `You've used today's ${LIMIT} swaps. Come back tomorrow.` });
 
   const b = readBody(req);
@@ -43,7 +42,7 @@ Return ONLY JSON: {"options":[{"name":"","category":"","why":"1 sentence, say ho
 
   try {
     const parts = [{ text: prompt }];
-    const j = (await geminiJson(GEMINI_API_KEY, MODEL, parts, false)) || {};
+    const j = (await aiJson(AI, parts, false)) || {};
     const options = (Array.isArray(j.options) ? j.options : []).slice(0, 2).map(cleanItem).filter(o => o.name && o.price > 0 && o.price <= maxPrice)
       .map(o => buildItem({ ...o, placement: o.placement || item.placement }, country, city));
     if (!options.length) return send(res, 502, { error: "No other choices this time. Try again." });

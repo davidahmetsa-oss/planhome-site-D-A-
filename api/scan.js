@@ -1,27 +1,25 @@
 // Vercel serverless function: POST /api/scan
 // Keeps the Gemini key on the server. Guests can scan (limited per IP); logged-in users get their scans saved.
 // Env vars (Vercel -> Project -> Settings -> Environment Variables):
-//   GEMINI_API_KEY            (required)  from https://aistudio.google.com/apikey
+//   OPENAI_API_KEY            (required)  from https://platform.openai.com/api-keys (or GEMINI_API_KEY)
 //   SUPABASE_URL              (optional)  same as in config.js
 //   SUPABASE_ANON_KEY         (optional)  same as in config.js
 //   SUPABASE_SERVICE_ROLE_KEY (optional)  saves scans + daily limit
-//   GEMINI_MODEL              (optional)  default below
+//   OPENAI_MODEL              (optional)  default gpt-5.4-mini (GEMINI_MODEL if using Gemini)
 //   DAILY_SCAN_LIMIT          (optional)  default 10
 //   UNSPLASH_ACCESS_KEY       (optional)  fallback photo when real product search fails
 
-const { country: makeCountry, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, directory, buildItem, cleanItem, geminiJson, searchRealProduct, overLimit, str, body: readBody, cleanCity, send } = require("./_lib");
+const { country: makeCountry, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, directory, buildItem, cleanItem, aiConfig, AI_MISSING, aiJson, searchRealProduct, overLimit, str, body: readBody, cleanCity, send } = require("./_lib");
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const LIMIT = Number(process.env.DAILY_SCAN_LIMIT || 10);
 const ROOMS = ["Living room", "Bedroom", "Kitchen", "Dining room", "Home office", "Kids room", "Bathroom", "Hallway", "Balcony"];
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST." });
 
-  const { GEMINI_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
-  if (!GEMINI_API_KEY) {
-    return send(res, 500, { error: "Server not set up yet (add GEMINI_API_KEY on Vercel)." });
-  }
+  const { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+  const AI = aiConfig();
+  if (!AI) return send(res, 500, { error: AI_MISSING });
 
   // 1. Who is this? Logged in (token) or guest (no token, limited per IP).
   let user = { id: null };
@@ -106,8 +104,8 @@ Return ONLY JSON (no markdown):
   if (image2) parts.push({ inline_data: { mime_type: "image/jpeg", data: image2 } });
   let plan;
   try {
-    plan = clean(await geminiJson(GEMINI_API_KEY, MODEL, parts, true).catch(e => { console.error("grounded failed", e.message); return null; }));
-    if (!plan) plan = clean(await geminiJson(GEMINI_API_KEY, MODEL, parts, false));
+    plan = clean(await aiJson(AI, parts, true).catch(e => { console.error("grounded failed", e.message); return null; }));
+    if (!plan) plan = clean(await aiJson(AI, parts, false));
   } catch (e) {
     console.error(e);
     return send(res, 502, { error: "The room AI is busy or misconfigured. Try again in a minute." });
@@ -119,7 +117,7 @@ Return ONLY JSON (no markdown):
   const searchResults = await Promise.allSettled(
     itemsToSearch.map(it =>
       searchRealProduct(
-        GEMINI_API_KEY, MODEL,
+        AI,
         it.searchQuery || it.slot,
         country.name, city, kinds,
         Math.min(it.maxPrice || budgetMax, budgetMax),

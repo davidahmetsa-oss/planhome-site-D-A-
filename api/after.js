@@ -1,7 +1,7 @@
 // Vercel serverless function: POST /api/after
 // Makes an "after" photo: the user's own room with the planned items added (Gemini image model).
 // Body: { image (base64 jpeg), mime, items:[{name, placement}], palette:[{name,hex,use}], style, keep }
-// Env: IMAGE_API_KEY + IMAGE_API_BASE + IMAGE_EDIT_MODEL (OpenAI-compatible /images/edits) OR GEMINI_API_KEY + GEMINI_IMAGE_MODEL
+// Env: OPENAI_API_KEY (+ OPENAI_IMAGE_MODEL, default gpt-image-2), or IMAGE_API_KEY + IMAGE_API_BASE + IMAGE_EDIT_MODEL, or GEMINI_API_KEY + GEMINI_IMAGE_MODEL
 
 const { overLimit, str, body: readBody, send } = require("./_lib");
 
@@ -10,9 +10,13 @@ const LIMIT = Number(process.env.DAILY_AFTER_LIMIT || 5);
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST." });
-  const { GEMINI_API_KEY, IMAGE_API_KEY, IMAGE_API_BASE, IMAGE_EDIT_MODEL } = process.env;
+  const { GEMINI_API_KEY, OPENAI_API_KEY, OPENAI_IMAGE_MODEL } = process.env;
+  // OpenAI key works for room photos too (gpt-image). IMAGE_* vars still override.
+  const IMAGE_API_KEY = process.env.IMAGE_API_KEY || OPENAI_API_KEY;
+  const IMAGE_API_BASE = process.env.IMAGE_API_BASE;
+  const IMAGE_EDIT_MODEL = process.env.IMAGE_EDIT_MODEL || (OPENAI_API_KEY ? OPENAI_IMAGE_MODEL || "gpt-image-2" : "");
   if (!IMAGE_API_KEY && !GEMINI_API_KEY) {
-    return send(res, 500, { error: "Server not set up yet (add IMAGE_API_KEY or GEMINI_API_KEY)." });
+    return send(res, 500, { error: "Server not set up yet (add OPENAI_API_KEY on Vercel)." });
   }
 
   const b = readBody(req);
@@ -43,7 +47,7 @@ Realistic scale and shadows. Photorealistic, like a real estate photo. No text, 
       const form = new FormData();
       form.append("model", IMAGE_EDIT_MODEL);
       form.append("prompt", prompt);
-      form.append("image", new Blob([Buffer.from(b.image, "base64")], { type: mime }), "room.jpg");
+      form.append(/^dall-e/.test(IMAGE_EDIT_MODEL) ? "image" : "image[]", new Blob([Buffer.from(b.image, "base64")], { type: mime }), "room.jpg");
       const r = await fetch(`${base}/images/edits`, {
         method: "POST",
         headers: { Authorization: `Bearer ${IMAGE_API_KEY}` },

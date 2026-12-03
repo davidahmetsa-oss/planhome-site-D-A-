@@ -1,17 +1,17 @@
 // Vercel serverless function: POST /api/ask
 // Follow-up styling question about a plan the user already has.
 // Body: { question, plan: {summary, items:[{name, price, placement}]}, city, country, currency, budgetMax, style, room }
-// Env: GEMINI_API_KEY (required), GEMINI_MODEL (optional), DAILY_ASK_LIMIT (optional, default 30)
+// Env: OPENAI_API_KEY (or GEMINI_API_KEY), OPENAI_MODEL / GEMINI_MODEL (optional), DAILY_ASK_LIMIT (optional, default 30)
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const { aiConfig, AI_MISSING, aiText } = require("./_lib");
 const LIMIT = Number(process.env.DAILY_ASK_LIMIT || 30);
 const HITS = new Map();
 const CURRENCIES = ["AZN", "TRY", "GEL", "KZT", "AED", "GBP", "EUR", "USD"];
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST." });
-  const { GEMINI_API_KEY } = process.env;
-  if (!GEMINI_API_KEY) return send(res, 500, { error: "Server not set up yet (add GEMINI_API_KEY on Vercel)." });
+  const AI = aiConfig();
+  if (!AI) return send(res, 500, { error: AI_MISSING });
 
   // simple per-IP limit (per server instance)
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "x";
@@ -43,14 +43,7 @@ Answer in plain, friendly ${langName}, max 110 words. Be specific (sizes, materi
 If you suggest a cheaper or different item, say which item in the plan it replaces. No brand names unless asked. No markdown headers.`;
 
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 400 } })
-    });
-    const j = await r.json();
-    if (!r.ok) throw new Error(`Gemini ${r.status}: ${JSON.stringify(j).slice(0, 200)}`);
-    const answer = (j?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim().slice(0, 1200);
+    const answer = (await aiText(AI, [{ text: prompt }], { temperature: 0.7, maxTokens: 400 })).trim().slice(0, 1200);
     if (!answer) return send(res, 502, { error: "No answer this time. Try asking another way." });
     return send(res, 200, { answer });
   } catch (e) {
