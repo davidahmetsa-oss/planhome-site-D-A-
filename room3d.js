@@ -1,4 +1,4 @@
-// Results in 3D: each suggested item becomes a simple 3D piece in a room,
+// Results as a 2D plan (top view): each suggested item becomes a piece on the floor plan,
 // with a numbered price pin. Click a pin (or a list item) to see price, why and where to buy.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -74,7 +74,7 @@ function build(stage, items, { money, city, onSelect, walls, dims, onMoved }) {
   // "Walk In": a real eye-level camera (things far away look smaller)
   const pcam = new THREE.PerspectiveCamera(70, 1, 0.05, 60);
   let walkYaw = 0.35, walkPitch = -0.08; // look a bit left, slightly down
-  let camMode = "iso";
+  let camMode = "top"; // 2D plan only
   const view = () => (camMode === "walk" ? pcam : cam);
   const hemi = new THREE.HemisphereLight(0xfff8ec, 0x8a7d66, 1.25);
   scene.add(hemi);
@@ -652,7 +652,7 @@ function build(stage, items, { money, city, onSelect, walls, dims, onMoved }) {
       }
     }
     // Orbit background
-    if (e.button === 0) {
+    if (e.button === 0 && camMode !== "top") {
       isOrbiting = true;
       orbitStart = camMode === "walk"
         ? { x: e.clientX, y: e.clientY, yaw: walkYaw, pitch: walkPitch }

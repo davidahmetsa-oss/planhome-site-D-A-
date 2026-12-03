@@ -249,15 +249,10 @@
     </div>
 
     <div class="room3d" data-room3d>
-      <canvas role="img" aria-label="3D view of the suggested items placed in a room"></canvas>
+      <canvas role="img" aria-label="2D plan of the suggested items placed in your room"></canvas>
       <div class="room3d__pins" data-pins></div>
       <div class="card3d" data-card aria-live="polite" hidden></div>
       <div class="room3d__tools">
-        <div class="tones" role="group" aria-label="Camera view">
-          <button type="button" class="is-on" data-cam="iso" data-i18n="d3.cam_orbit">3D Orbit</button>
-          <button type="button" data-cam="top" data-i18n="d3.cam_top">2D Plan</button>
-          <button type="button" data-cam="walk" data-i18n="d3.cam_walk">🚶 Walk In</button>
-        </div>
         <div class="tones" role="group" aria-label="Wall color">
           <button type="button" data-tone="plan" hidden data-i18n="d3.paint_plan">Paint plan</button>
           <button type="button" data-tone="light" data-i18n="d3.light">Light</button>
@@ -270,16 +265,15 @@
           <button type="button" data-floor="parquet" data-i18n="d3.parquet">Parquet</button>
           <button type="button" data-floor="tile" data-i18n="d3.tile">Tile</button>
         </div>
-        <button type="button" class="tool-btn tool-btn--light" data-light-mode="day" title="Toggle Day/Evening Lighting" data-i18n="d3.day">☀️ Day</button>
         <button type="button" class="tool-btn tool-btn--light" data-dims aria-pressed="false" title="Toggle Furniture & Room Dimensions" data-i18n="d3.dims">📏 Sizing</button>
         <button type="button" class="tool-btn tool-btn--light" data-bare aria-pressed="false" title="Compare Empty Room vs Furnished" data-i18n="d3.bare">🪑 Empty room</button>
         <button type="button" class="tool-btn tool-btn--light" data-rotate hidden title="Rotate selected piece (or press R)" data-i18n="d3.rotate">Rotate ↻</button>
         <button type="button" class="tool-btn tool-btn--light" data-move aria-pressed="false" data-i18n="d3.move">Move items</button>
         <button type="button" class="tool-btn tool-btn--light" data-reset hidden data-i18n="d3.reset">Reset</button>
-        <button type="button" class="tool-btn tool-btn--light" data-fullscreen title="Fullscreen 3D" data-i18n-title="d3.fullscreen">⛶</button>
+        <button type="button" class="tool-btn tool-btn--light" data-fullscreen title="Fullscreen" data-i18n-title="d3.fullscreen">⛶</button>
         <button type="button" class="tool-btn" data-snap data-i18n="d3.save_img">Save image</button>
       </div>
-      <p class="room3d__note" data-room-note data-i18n="d3.note">Simple 3D model of your plan, not your exact room. Tap a price to see details.</p>
+      <p class="room3d__note" data-room-note data-i18n="d3.note">2D plan of your room. Tap a price to see details.</p>
     </div>
 
     <div class="results__grid">

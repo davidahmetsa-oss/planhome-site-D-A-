@@ -1009,13 +1009,12 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
     const swap = el("button", "item__3d", t("res.swap", "Swap"));
     swap.type = "button";
     swap.addEventListener("click", () => swapItem(i, li, swap));
-    const see = el("button", "item__3d", t("res.see_3d", "See it in 3D"));
+    const see = el("button", "item__3d", t("res.see_3d", "See on plan"));
     see.type = "button";
     see.addEventListener("click", () => {
       const stage = $("[data-room3d]");
-      if (room3d?.getCameraView?.() === "top") {
-        room3d.setCameraView("iso");
-        stage?.querySelectorAll("[data-cam]").forEach(b => b.classList.toggle("is-on", b.dataset.cam === "iso"));
+      if (room3d?.getCameraView?.() !== "top") {
+        room3d?.setCameraView("top");
       }
       const bareBtn = stage?.querySelector("[data-bare]");
       if (bareBtn?.classList.contains("is-active")) {
@@ -1105,7 +1104,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   });
   $("[data-palette]").hidden = !pal.length;
 
-  // 3D view of the plan
+  // 2D plan view (no 3D)
   const stage = $("[data-room3d]");
   stage.hidden = false;
   // Show loading indicator while room3d.js loads
@@ -1133,7 +1132,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   const camBtns = [...stage.querySelectorAll("[data-cam]")];
 
   // Reset 3D toolbar button states for the new room scene
-  camBtns.forEach(x => x.classList.toggle("is-on", x.dataset.cam === "iso"));
+  camBtns.forEach(x => x.classList.toggle("is-on", x.dataset.cam === "top"));
   floorBtns.forEach(x => x.classList.toggle("is-on", x.dataset.floor === "oak"));
   if (lightBtn) {
     lightBtn.dataset.lightMode = "day";
@@ -1213,14 +1212,14 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
       });
       setTone(planTone ? "plan" : "light");
       skipped.forEach(i => room3d.setOff(i, true));
-      startModel3d(data.items); // boxes are drawn; real product models swap in when ready
+      room3d.setCameraView?.("top"); // 2D plan only, no 3D models
       if ((DEMO || localPreview) && !usingSample && photo?.dataUrl && !afterSrc) {
         clearTimeout(afterTimer);
         afterTimer = setTimeout(() => {
           const cmp = $("[data-after-cmp]");
           if (!room3d || afterSrc || !cmp?.hidden) return;
           const cap = cmp.querySelector("figcaption");
-          if (cap) cap.textContent = t("res.local_preview", "Local preview without AI key: slide to compare your photo with the 3D plan. Deploy on Vercel with GEMINI_API_KEY to edit your actual photo.");
+          if (cap) cap.textContent = t("res.local_preview", "Local preview without AI key: slide to compare your photo with the plan. Deploy on Vercel with OPENAI_API_KEY to edit your actual photo.");
           const snap = room3d.snapshot(`${req.room} in ${req.city}`, $("[data-total]")?.textContent || "");
           $("[data-after-img]").src = snap;
           afterSrc = snap;
@@ -1233,17 +1232,17 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
       }
     })
     .catch(err => {
-      console.error("3D view failed:", err);
+      console.error("Plan view failed:", err);
       loader.hidden = true;
       stage.querySelector("[data-room-note]").textContent = IS_FILE
-        ? "To use the 3D viewer, open the demo through the local preview server."
-        : t("d3.no_webgl", "Could not start 3D viewer in this browser (WebGL or Three.js CDN unavailable).");
+        ? "To see the plan, open the demo through the local preview server."
+        : t("d3.no_webgl", "Could not show the plan in this browser (WebGL or Three.js CDN unavailable).");
     });
 
   $("[data-move]")?.setAttribute("aria-pressed", "false");
   $("[data-reset]").hidden = true;
   if (rotBtn) rotBtn.hidden = true;
-  $("[data-room-note]").textContent = t("d3.note", "Drag piece to move · Drag background to orbit 360° · Scroll to zoom · Press R to rotate");
+  $("[data-room-note]").textContent = t("d3.note", "2D plan of your room · Tap a price for details · Move items to rearrange · Scroll to zoom");
 
   // Ask box: start fresh for each new plan (but keep the chat when only the language changed)
   if (!samePlan) $("[data-ask-log]").replaceChildren();
@@ -1404,7 +1403,7 @@ function setupAfter(req) {
       let src, cap = "";
       const fallbackAfter = () => {
         if (!usingSample && photo?.dataUrl && room3d) {
-          cap = t("res.local_preview", "Local preview without AI key: slide to compare your photo with the 3D plan. Deploy on Vercel with GEMINI_API_KEY to edit your actual photo.");
+          cap = t("res.local_preview", "Local preview without AI key: slide to compare your photo with the plan. Deploy on Vercel with OPENAI_API_KEY to edit your actual photo.");
           return room3d.snapshot(`${req.room} in ${req.city}`, $("[data-total]")?.textContent || "");
         }
         return "images/hero-after.jpg";
@@ -1576,7 +1575,7 @@ moveBtn.addEventListener("click", () => {
   room3d?.setMoveMode(on);
   $("[data-room-note]").textContent = on
     ? "Drag furniture across the floor. Or tap a price, then use the arrow keys."
-    : t("d3.note", "Drag piece to move · Drag background to orbit 360° · Scroll to zoom · Press R to rotate");
+    : t("d3.note", "2D plan of your room · Tap a price for details · Move items to rearrange · Scroll to zoom");
 });
 $("[data-reset]").addEventListener("click", () => { room3d?.resetLayout(); $("[data-reset]").hidden = true; });
 
@@ -1663,7 +1662,7 @@ $("[data-export-pdf]")?.addEventListener("click", () => {
   <p class="summary">${esc(data.summary || "")}</p>
 
   <div class="grid">
-    ${snapUrl ? `<div class="hero-box"><h4>3D Layout & Placements</h4><img class="hero-img" src="${safeImg(snapUrl)}"></div>` : ""}
+    ${snapUrl ? `<div class="hero-box"><h4>2D Plan & Placements</h4><img class="hero-img" src="${safeImg(snapUrl)}"></div>` : ""}
     ${afterImg ? `<div class="hero-box"><h4>AI Makeover Preview</h4><img class="hero-img" src="${safeImg(afterImg)}"></div>` : (beforeImg ? `<div class="hero-box"><h4>Original Room</h4><img class="hero-img" src="${safeImg(beforeImg)}"></div>` : "")}
   </div>
 
