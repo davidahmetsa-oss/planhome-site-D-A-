@@ -1,5 +1,6 @@
 // Vercel serverless function: /api/auth
 // Sign up, Login, Email verification, Forgot password, Reset password, Session check, Logout.
+//   ALLOWED_SIGNUP_EMAILS     (comma list; only these emails can sign up. Empty = sign up closed)
 // Uses Resend (RESEND_API_KEY) for verification & password-reset emails.
 //
 // Env vars (Vercel -> Settings -> Environment Variables):
@@ -550,6 +551,9 @@ module.exports = async function handler(req, res) {
     const name = String(b.name || "").trim().slice(0, 80);
     if (!EMAIL_RE.test(email)) return send(res, 400, { error: "Please enter a valid email, like name@gmail.com." });
     if (password.length < 8) return send(res, 400, { error: "Password needs at least 8 characters." });
+    // Sign up is closed for now: only emails in ALLOWED_SIGNUP_EMAILS (comma list) can create an account.
+    const allowed = new Set(String(process.env.ALLOWED_SIGNUP_EMAILS || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean));
+    if (!allowed.has(email)) return send(res, 403, { error: "Sign up is currently closed." });
 
     try {
       let user = await findUser(kind, email);

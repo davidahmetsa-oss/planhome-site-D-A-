@@ -1,25 +1,27 @@
 // Vercel serverless function: POST /api/scan
 // Keeps the Gemini key on the server. Guests can scan (limited per IP); logged-in users get their scans saved.
 // Env vars (Vercel -> Project -> Settings -> Environment Variables):
-//   OPENAI_API_KEY            (required)  from https://platform.openai.com/api-keys (or GEMINI_API_KEY)
+//   GEMINI_API_KEY            (required)  from https://aistudio.google.com/apikey
 //   SUPABASE_URL              (optional)  same as in config.js
 //   SUPABASE_ANON_KEY         (optional)  same as in config.js
 //   SUPABASE_SERVICE_ROLE_KEY (optional)  saves scans + daily limit
-//   OPENAI_MODEL              (optional)  default gpt-5.4-mini (GEMINI_MODEL if using Gemini)
+//   GEMINI_MODEL              (optional)  default below
 //   DAILY_SCAN_LIMIT          (optional)  default 10
 //   UNSPLASH_ACCESS_KEY       (optional)  fallback photo when real product search fails
 
-const { country: makeCountry, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, directory, buildItem, cleanItem, aiConfig, AI_MISSING, aiJson, searchRealProduct, overLimit, str, body: readBody, cleanCity, send } = require("./_lib");
+const { country: makeCountry, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, maps, directory, buildItem, cleanItem, geminiJson, searchRealProduct, overLimit, str, body: readBody, cleanCity, send } = require("./_lib");
 
-const LIMIT = Number(process.env.DAILY_SCAN_LIMIT || 10);
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const LIMIT = Number(process.env.DAILY_SCAN_LIMIT ?? 0);
 const ROOMS = ["Living room", "Bedroom", "Kitchen", "Dining room", "Home office", "Kids room", "Bathroom", "Hallway", "Balcony"];
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST." });
 
-  const { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
-  const AI = aiConfig();
-  if (!AI) return send(res, 500, { error: AI_MISSING });
+  const { GEMINI_API_KEY, OPENAI_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+  if (!GEMINI_API_KEY && !OPENAI_API_KEY) {
+    return send(res, 500, { error: "Server not set up yet (add OPENAI_API_KEY or GEMINI_API_KEY on Vercel)." });
+  }
 
   // 1. Who is this? Logged in (token) or guest (no token, limited per IP).
   let user = { id: null };
@@ -73,7 +75,7 @@ module.exports = async function handler(req, res) {
       { headers: { ...admin, Prefer: "count=exact", Range: "0-0" } }
     );
     const count = Number((r.headers.get("content-range") || "").split("/")[1] || 0);
-    if (count >= LIMIT) return send(res, 429, { error: `You've used today's ${LIMIT} free scans. Come back tomorrow.` });
+    if (LIMIT > 0 && count >= LIMIT) return send(res, 429, { error: `You've used today's ${LIMIT} free scans. Come back tomorrow.` });
   }
 
   // 4. Phase 1: LOOK + THINK — Gemini analyzes the room and returns item briefs
@@ -92,6 +94,7 @@ Rules:
 - All human-readable text (summary, why, placement, installer.why, palette colors) MUST be written in ${langName}.
 - Use generic product descriptions for searchQuery (e.g. "oak 3-shelf bookcase 80cm wide"), never brand names.
 - "placement" says exactly where in THIS photo it goes.
+- maxWidthCm and maxDepthCm describe the estimated space at that placement, after clearance for doors and walkways. Use 0 if there is too little evidence to estimate a dimension or it does not apply.
 - If the photo is not a room, return items: [] and explain in summary.
 Return ONLY JSON (no markdown):
 {"summary": "2 short sentences about the room and the plan",
@@ -104,8 +107,8 @@ Return ONLY JSON (no markdown):
   if (image2) parts.push({ inline_data: { mime_type: "image/jpeg", data: image2 } });
   let plan;
   try {
-    plan = clean(await aiJson(AI, parts, true).catch(e => { console.error("grounded failed", e.message); return null; }));
-    if (!plan) plan = clean(await aiJson(AI, parts, false));
+    plan = clean(await geminiJson(GEMINI_API_KEY, MODEL, parts, true).catch(e => { console.error("grounded failed", e.message); return null; }));
+    if (!plan) plan = clean(await geminiJson(GEMINI_API_KEY, MODEL, parts, false));
   } catch (e) {
     console.error(e);
     return send(res, 502, { error: "The room AI is busy or misconfigured. Try again in a minute." });
@@ -113,17 +116,18 @@ Return ONLY JSON (no markdown):
   if (!plan) return send(res, 502, { error: "The AI answer was not readable. Please try again." });
 
   // 5. Phase 2: SEARCH — find real products for each item in parallel (max 7 items, 20s timeout each)
+  globalThis.__phSearchLog = [];
   const itemsToSearch = plan.items.slice(0, 7);
   const searchResults = await Promise.allSettled(
     itemsToSearch.map(it =>
       searchRealProduct(
-        AI,
+        GEMINI_API_KEY, MODEL,
         it.searchQuery || it.slot,
         country.name, city, kinds,
         Math.min(it.maxPrice || budgetMax, budgetMax),
         it.maxWidthCm || 0,
         it.maxDepthCm || 0,
-        20000,
+        28000,
         { currency, shops: known }
       )
     )
@@ -147,9 +151,8 @@ Return ONLY JSON (no markdown):
       price,
       search: it.searchQuery,
       shops: [],
-      size: it.maxWidthCm && it.maxDepthCm ? [it.maxWidthCm, it.maxDepthCm].join(" × ") + " cm" : "",
-      fit: "",
-      fits: undefined
+      size: it.maxWidthCm > 0 && it.maxDepthCm > 0 ? `${it.maxWidthCm} × ${it.maxDepthCm} cm` : "",
+      spaceCm: { width: it.maxWidthCm, depth: it.maxDepthCm }
     }, country, city);
 
     if (!picked) return [{ ...baseItem, real: false, product: null, alternatives: [] }];
@@ -158,7 +161,7 @@ Return ONLY JSON (no markdown):
       ...baseItem,
       real: true,
       name: picked.title || baseItem.name,
-      size: picked.sizeText || baseItem.size,
+      size: picked.sizeText,
       product: picked,
       alternatives: candidatesByItem[i].filter(c => c !== picked).slice(0, 2),
       photo: { url: picked.image, by: picked.shop, byUrl: picked.url, siteUrl: picked.url }
@@ -190,10 +193,11 @@ Return ONLY JSON (no markdown):
   }
 
   if (plan.installer.type && !/^none$/i.test(plan.installer.type)) {
-    plan.installer.url = `https://www.google.com/maps/search/${encodeURIComponent(`${plan.installer.type} ${city}, ${country.name}`)}`;
+    plan.installer.url = maps(`${plan.installer.type} ${city}, ${country.name}`);
   }
 
   // Saving happens in the browser (My rooms), so the user's own login writes their own row.
+  if (!process.env.VERCEL && globalThis.__phSearchLog?.length) plan._debug = globalThis.__phSearchLog;
   return send(res, 200, plan);
 };
 

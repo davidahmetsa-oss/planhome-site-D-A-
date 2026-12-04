@@ -181,7 +181,7 @@ Object.assign(STORES, {
   CO: [S("Homecenter", "store", "DIY, home, furniture", 1, "homecenter.com.co"), S("Falabella", "store", "Department store, furniture", 2, "falabella.com.co"),
        S("Mercado Libre", "online", "Online market", 1, "mercadolibre.com.co")],
   JP: [S("Nitori", "store", "Budget furniture, biggest chain", 1, "nitori-net.jp"), S("Muji", "store", "Simple furniture and storage", 2, "muji.com"),
-       S("Rakuten", "online", "Online market", 1, "rakuten.co.jp"), S("Mercari", "used", "Second-hand app", 1, "jp.mercari.com")],
+       S("Rakuten", "online", "Online market", 1, "rakuten.co.jp"), S("Mercari", "used", "Second-hand app", 1, "https://jp.mercari.com")],
   KR: [S("Hanssem", "store", "Furniture and kitchens", 2, "hanssem.com"), S("Coupang", "online", "Online market", 1, "coupang.com"), S("Karrot", "used", "Local second-hand app", 1, "daangn.com")],
   CN: [S("Taobao", "online", "Online market", 1, "taobao.com"), S("JD.com", "online", "Online market", 1, "jd.com"), S("Xianyu", "used", "Second-hand app", 1, "goofish.com")],
   SG: [S("Courts", "store", "Furniture, appliances", 2, "courts.com.sg"), S("Castlery", "online", "Online furniture", 2, "castlery.com"),
@@ -203,17 +203,19 @@ function affTag(domain) {
   return /^[\w-]{3,40}$/.test(t) ? `&tag=${t}` : "";
 }
 
-const maps = text => `https://www.google.com/maps/search/${encodeURIComponent(text)}`;
+const maps = text => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(text)}`;
 const norm = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "");
 
 // One store's links for one search
 function storeLinks(store, query, c, city) {
   const q = encodeURIComponent(query);
+  const domain = store.site?.replace(/^https:\/\//, "");
   let search;
   if (store.name === "IKEA" && c.ikea) search = `https://www.ikea.com/${c.ikea}/search/?q=${q}`;
-  else if (store.site) search = `https://www.google.com/search?q=${encodeURIComponent(`site:${store.site} ${query}`)}`;
+  else if (domain) search = `https://www.google.com/search?q=${encodeURIComponent(`site:${domain} ${query}`)}`;
   else search = `https://www.google.com/search?q=${encodeURIComponent(`${store.name} ${query} ${city}`)}`;
-  return { search, site: store.site ? `https://www.${store.site}` : null, map: maps(`${store.name} ${city}`) };
+  const site = domain ? (domain === store.site ? `https://www.${domain}` : store.site) : null;
+  return { search, site, map: maps(`${store.name} ${city}, ${c.name}`) };
 }
 
 // The rest of the world (Dec 2026). Big chains, marketplaces and classifieds people really use.
@@ -351,7 +353,7 @@ function buildItem(it, country, city) {
   const links = [{ label: "Compare prices online", url: `https://www.google.com/search?tbm=shop&gl=${country.gl}&q=${q}` }];
   if (country.ikea) links.push({ label: "IKEA", url: `https://www.ikea.com/${country.ikea}/search/?q=${q}` });
   if (country.amazon) links.push({ label: "Amazon", url: `https://www.${country.amazon}/s?k=${q}${affTag(country.amazon)}` });
-  links.push({ label: "Shops on map", url: maps(`${it.category || "furniture"} store ${city}`) });
+  links.push({ label: "Shops on map", url: maps(`${it.category || "furniture"} store ${city}, ${country.name}`) });
   const known = knownStores(country);  // all kinds, so names still match
   const shops = (it.shops || []).map(n => {
     const s = known.find(k => norm(k.name) === norm(n)) || { name: n };
@@ -378,123 +380,280 @@ function cleanItem(i) {
   };
 }
 
-// ---------- AI provider ----------
-// OPENAI_API_KEY set  -> OpenAI (Responses API). Model: OPENAI_MODEL (default gpt-5.4-mini).
-// else GEMINI_API_KEY -> Google Gemini.          Model: GEMINI_MODEL (default gemini-3.5-flash-lite).
-function aiConfig() {
-  const { OPENAI_API_KEY, OPENAI_MODEL, GEMINI_API_KEY, GEMINI_MODEL } = process.env;
-  if (OPENAI_API_KEY) return { provider: "openai", key: OPENAI_API_KEY, model: OPENAI_MODEL || "gpt-5.4-mini" };
-  if (GEMINI_API_KEY) return { provider: "gemini", key: GEMINI_API_KEY, model: GEMINI_MODEL || "gemini-3.5-flash-lite" };
-  return null;
-}
-const AI_MISSING = "Server not set up yet (add OPENAI_API_KEY on Vercel).";
-
-// Gemini-style parts -> OpenAI Responses input content
-function toOpenAIContent(parts) {
-  return parts.map(p => {
-    if (p.text != null) return { type: "input_text", text: p.text };
-    const d = p.inline_data || p.inlineData;
-    if (d) return { type: "input_image", image_url: `data:${d.mime_type || d.mimeType || "image/jpeg"};base64,${d.data}` };
-    return null;
-  }).filter(Boolean);
-}
-function openAIText(j) {
-  return (j?.output || []).filter(o => o.type === "message")
-    .flatMap(o => o.content || []).filter(c => c.type === "output_text").map(c => c.text || "").join("");
-}
-
-// Ask the AI. parts = [{text}, {inline_data:{mime_type,data}}]. grounded = live web search.
-// json = ask for a JSON object. Returns the raw answer text.
-async function aiText(ai, parts, { grounded = false, json = false, maxTokens = 0, temperature = 0.6, signal } = {}) {
-  if (ai.provider === "openai") {
-    const r = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${ai.key}` },
-      signal,
-      body: JSON.stringify({
-        model: ai.model,
-        input: [{ role: "user", content: toOpenAIContent(parts) }],
-        reasoning: { effort: "low" },
-        ...(grounded ? { tools: [{ type: "web_search" }] } : {}),
-        ...(json && !grounded ? { text: { format: { type: "json_object" } } } : {}),
-        ...(maxTokens ? { max_output_tokens: maxTokens + 2000 } : {})  // reasoning tokens count too
-      })
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(`OpenAI ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
-    return openAIText(j);
-  }
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${ai.model}:generateContent`, {
+// Call OpenAI-compatible chat/completions (supports text + inline_data images)
+async function openaiChat(parts, { temperature = 0.6, maxTokens, json = false } = {}) {
+  const apiKey = process.env.OPENAI_API_KEY;
+  const base = String(process.env.OPENAI_API_BASE || "https://api.openai.com/v1").replace(/\/+$/, "");
+  const model = process.env.OPENAI_VISION_MODEL || "davidplanhome/gpt-6-luna";
+  const content = parts.map(p => {
+    if (p.inline_data?.data) {
+      const mime = p.inline_data.mime_type || "image/jpeg";
+      return { type: "image_url", image_url: { url: `data:${mime};base64,${p.inline_data.data}` } };
+    }
+    return { type: "text", text: p.text || "" };
+  });
+  const body = { model, messages: [{ role: "user", content }], temperature };
+  if (maxTokens) body.max_tokens = maxTokens;
+  if (json) body.response_format = { type: "json_object" };
+  const r = await fetch(`${base}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": ai.key },
-    signal,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify(body)
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(`OpenAI ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+  return j?.choices?.[0]?.message?.content || "";
+}
+
+// Ask Gemini (or OpenAI-compatible vision/chat when OPENAI_API_KEY is set). Returns parsed JSON or null.
+async function geminiJson(key, model, parts, grounded) {
+  if (process.env.OPENAI_API_KEY) {
+    const text = await openaiChat(parts, { temperature: 0.6, json: true });
+    return safeJson(text) || safeJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  }
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       contents: [{ role: "user", parts }],
-      ...(grounded ? { tools: [{ google_search: {} }, ...(json === "url" ? [{ url_context: {} }] : [])] } : {}),
-      generationConfig: { temperature, ...(json && !grounded ? { response_mime_type: "application/json" } : {}), ...(maxTokens ? { maxOutputTokens: maxTokens } : {}) }
+      ...(grounded
+        ? { tools: [{ google_search: {} }], generationConfig: { temperature: 0.6 } }
+        : { generationConfig: { response_mime_type: "application/json", temperature: 0.6 } })
     })
   });
-  const j = await r.json().catch(() => ({}));
+  const j = await r.json();
   if (!r.ok) throw new Error(`Gemini ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
-  return j?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
-}
-
-// Ask the AI for JSON. Returns parsed JSON or null.
-async function aiJson(ai, parts, grounded) {
-  const text = await aiText(ai, parts, { grounded, json: true });
+  const text = j?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
   return safeJson(text) || safeJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
 }
 
-// Search for a real product with the AI's live web search.
+let embawoodUrls = null;
+let embawoodAt = 0;
+
+async function getEmbawoodUrls(signal) {
+  if (embawoodUrls && Date.now() - embawoodAt < 3600e3) return embawoodUrls;
+  const r = await fetch("https://embawood.az/sitemap.xml", {
+    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+    signal
+  });
+  if (!r.ok) return [];
+  const xml = await r.text();
+  embawoodUrls = [...xml.matchAll(/<loc>(https:\/\/embawood\.az\/[^<]+)<\/loc>/gi)]
+    .map(m => m[1])
+    .filter(u => !/sitemap|robots|privacy|about|contact|shops/i.test(u));
+  embawoodAt = Date.now();
+  return embawoodUrls;
+}
+
+const AZ_TERMS = [
+  [/sofa|couch|sectional|loveseat/, ["divan"], ["divan", "divanlar"]],
+  [/armchair|accent chair|lounge chair|chair/, ["kreslo", "stul"], ["kreslo", "stul"]],
+  [/coffee table|side table|end table|dining table|desk|table/, ["masa", "jurnal masa"], ["masa", "jurnal", "stol"]],
+  [/rug|carpet|runner/, ["xalca", "xalça"], []],
+  [/floor lamp|table lamp|pendant|chandelier|lamp|light/, ["torsher", "cilciraq", "masa lampası"], []],
+  [/nightstand|bedside/, ["tumba"], ["tumba"]],
+  [/bed\b|headboard|bed frame/, ["carpayi", "çarpayı"], ["carpayi"]],
+  [/bookcase|bookshelf|shelf|shelving/, ["kitab dolabi", "dolab"], ["kitab", "dolab"]],
+  [/cabinet|sideboard|dresser|console|tv stand|storage|wardrobe/, ["komod", "dolab", "tv stend"], ["dolab", "komod", "tv"]],
+  [/mirror/, ["guzgu", "güzgü"], []],
+  [/plant|tree|botanical/, ["dibcek gulu", "otaq bitkisi"], []],
+  [/curtain|drape/, ["perde", "pərdə"], []],
+  [/art|print|poster|painting|canvas/, ["tablo", "rəsm"], []]
+];
+
+function azKeywords(query) {
+  const q = String(query || "").toLowerCase();
+  for (const [re, lalafoQs, embSlugs] of AZ_TERMS) {
+    if (re.test(q)) return { lalafoQs, embSlugs };
+  }
+  const clean = q.replace(/[^a-z0-9\s]+/g, " ").trim().split(/\s+/).filter(w => w.length > 2).slice(0, 2).join(" ");
+  return { lalafoQs: clean ? [clean] : [], embSlugs: [] };
+}
+
+async function searchAzProducts(query, maxPrice, kinds, timeoutMs, city) {
+  const { lalafoQs, embSlugs } = azKeywords(query);
+  const now = new Date().toISOString();
+  const ua = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" };
+  const results = [];
+  const ac = new AbortController();
+  const tm = setTimeout(() => ac.abort(), Math.min(timeoutMs, 12000));
+
+  try {
+    // 1. Embawood (official AZ furniture store JSON-LD pages; no classifieds/Lalafo)
+    if (embSlugs.length && kinds.includes("store")) {
+      const urls = await getEmbawoodUrls(ac.signal).catch(() => []);
+      const matches = urls.filter(u => embSlugs.some(s => u.toLowerCase().includes(s)));
+      const picks = matches.slice(0, 6);
+      const pages = await Promise.allSettled(picks.map(async u => {
+        const pr = await fetch(u, { headers: ua, signal: ac.signal });
+        if (!pr.ok) return null;
+        const html = await pr.text();
+        const ldRaw = html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i)?.[1];
+        const ld = safeJson(ldRaw);
+        const offer = Array.isArray(ld?.offers) ? ld.offers[0] : ld?.offers;
+        const price = Number(offer?.price);
+        const img = Array.isArray(ld?.image) ? ld.image[0] : ld?.image;
+        if (!ld?.name || !/^https:\/\//i.test(img || "") || !Number.isFinite(price) || price <= 0) return null;
+        if (String(offer?.priceCurrency || "").toUpperCase() !== "AZN") return null;
+        if (/OutOfStock/i.test(String(offer?.availability || ""))) return null;
+        if (maxPrice > 0 && price > maxPrice) return null;
+        return {
+          title: str(ld.name.replace(/&amp;/g, "&"), 120),
+          url: u,
+          shop: "Embawood",
+          price,
+          currency: "AZN",
+          image: img,
+          sizeText: "",
+          widthCm: null,
+          depthCm: null,
+          checkedAt: now
+        };
+      }));
+      pages.forEach(p => { if (p.status === "fulfilled" && p.value) results.push(p.value); });
+    }
+  } catch (e) {
+    console.error("[searchRealProduct:AZ] failed:", query, e?.message);
+  } finally {
+    clearTimeout(tm);
+  }
+  return results.slice(0, 5);
+}
+
+// GPT (OpenAI-compatible, e.g. octotech) with web search. Tries the Responses API web_search tool,
+// then chat/completions web_search_options. Returns the model's text, or "" if search is not available.
+const searchLog = (...a) => { if (process.env.VERCEL) return; (globalThis.__phSearchLog ||= []).push(a.map(x => String(x).slice(0, 200)).join(" ")); };
+async function gptSearchText(prompt, signal) {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return "";
+  const base = String(process.env.OPENAI_API_BASE || "https://api.openai.com/v1").replace(/\/+$/, "");
+  const model = process.env.OPENAI_SEARCH_MODEL || process.env.OPENAI_VISION_MODEL || "gpt-5.4-mini";
+  const headers = { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` };
+  try {
+    const r = await fetch(`${base}/responses`, {
+      method: "POST", headers, signal,
+      body: JSON.stringify({ model, input: prompt, tools: [{ type: "web_search" }] })
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const text = j.output_text || (j.output || []).filter(o => o.type === "message")
+        .flatMap(o => o.content || []).map(c => c.text || "").join("");
+      if (text) return text;
+    } else {
+      { const t = (await r.text().catch(() => "")).slice(0, 160); console.error("[gptSearch] responses", r.status, t); searchLog("responses", r.status, t); }
+    }
+  } catch (e) { if (e?.name === "AbortError") return ""; console.error("[gptSearch] responses", e?.message); }
+  try {
+    const r = await fetch(`${base}/chat/completions`, {
+      method: "POST", headers, signal,
+      body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], web_search_options: {} })
+    });
+    if (r.ok) return (await r.json())?.choices?.[0]?.message?.content || "";
+    { const t = (await r.text().catch(() => "")).slice(0, 160); console.error("[gptSearch] chat", r.status, t); searchLog("chat", r.status, t); }
+  } catch (e) { if (e?.name !== "AbortError") console.error("[gptSearch] chat", e?.message); }
+  return "";
+}
+
+// Open the product page and confirm it is real: loads OK and shows the price. Fills a missing image from og:image.
+async function verifyProductPage(p, signal) {
+  try {
+    const r = await fetch(p.url, { signal, redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" } });
+    if (!r.ok) return null;
+    const html = (await r.text()).slice(0, 600000);
+    const digits = String(Math.round(p.price));
+    const flat = html.replace(/[\s\u00a0.,']/g, "");
+    if (!flat.includes(digits)) return null; // price not on the page: likely made up
+    if (!/^https:\/\//i.test(p.image || "")) {
+      const og = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1]
+        || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i)?.[1];
+      if (!/^https:\/\//i.test(og || "")) return null;
+      p.image = og;
+    }
+    return p;
+  } catch { return null; }
+}
+
+// Search for real products: GPT web search when OPENAI_API_KEY is set (Gemini google_search only as a
+// fallback when there is no OpenAI key). Every result is opened and checked. AZ: Embawood fallback.
 // Returns array of checked candidates or empty array on failure/timeout.
-async function searchRealProduct(ai, query, countryName, city, kinds, maxPrice, maxWidthCm, maxDepthCm, timeoutMs = 20000, { currency, shops } = {}) {
+async function searchRealProduct(key, model, query, countryName, city, kinds, maxPrice, maxWidthCm, maxDepthCm, timeoutMs = 20000, { currency, shops } = {}) {
+  const isAZ = currency === "AZN" || /azerbaijan|azərbaycan|\baz\b/i.test(countryName || "") || /baku|bakı/i.test(city || "");
   const kindWords = kinds.map(k => KIND_WORDS[k]).join(", ");
   const prompt = `Find up to 5 real product pages for "${query}" sold in ${city}, ${countryName}.
 Only from: ${kindWords}.${shops ? ` Prefer these known shops if they sell this kind of item: ${shops}.` : ""}
 ${currency ? `Only include prices listed by the shop in ${currency}. Exclude products that need a currency conversion.` : ""}
 ${maxPrice > 0 ? `Maximum listed price: ${maxPrice}${currency ? ` ${currency}` : ""}.` : ""}
-For each product, extract from the page: title, price (number), currency, product image URL, size/dimensions if listed, shop name, and whether it is in stock.
+For each product, extract from the page: title, price (number), currency, direct product image URL, size/dimensions if listed, shop name, and whether it is in stock.
+Set widthCm and depthCm to the listed physical dimensions converted to centimeters. Use null for any dimension whose axis or unit is unclear. Do not guess or use package dimensions.
 Return ONLY JSON (no markdown):
-{"products": [{"title": "", "url": "", "shop": "", "price": 0, "currency": "", "image": "", "sizeText": "", "inStock": true}]}`;
-
+{"products": [{"title": "", "url": "", "shop": "", "price": 0, "currency": "", "image": "", "sizeText": "", "widthCm": null, "depthCm": null, "inStock": true}]}`;
+  const azFallback = () => isAZ ? searchAzProducts(query, maxPrice, kinds, timeoutMs, city) : Promise.resolve([]);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const text = await aiText(ai, [{ text: prompt }], { grounded: true, json: "url", temperature: 0.4, signal: controller.signal });
-    const parsed = safeJson(text) || safeJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-    if (!parsed || !Array.isArray(parsed.products)) return [];
+    let text = "";
+    if (process.env.OPENAI_API_KEY) {
+      text = await gptSearchText(prompt + "\nThe product must be the same kind of item as asked (a coffee table is not a dining table, a floor lamp is not a ceiling light). Only real pages you found in search. Never invent URLs.", controller.signal);
+    } else if (key) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }, { url_context: {} }],
+          generationConfig: { temperature: 0.4 }
+        })
+      });
+      if (r.ok) text = (await r.json())?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+      else console.error("[searchRealProduct] Gemini", r.status, "for", query);
+    }
+    const parsed = text && (safeJson(text) || safeJson(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)));
+    if (!parsed || !Array.isArray(parsed.products)) {
+      if (text) console.error("[searchRealProduct] no product JSON for", query);
+      searchLog("nojson", query, text.slice(0, 150));
+      return await azFallback();
+    }
 
     const now = new Date().toISOString();
-    return parsed.products.filter(p => {
-      if (!p || typeof p.url !== "string" || !/^https:\/\//i.test(p.url)) return false;
-      if (!p.image || !/^https:\/\//i.test(p.image)) return false;
-      if (!Number.isFinite(p.price) || p.price <= 0 || !Number.isSafeInteger(Math.round(p.price * 1000))) return false;
-      if (Math.round(p.price * 1000) / 1000 !== p.price) return false;
-      if (maxPrice > 0 && p.price > maxPrice) return false;
-      if (p.inStock !== true) return false;
-      if (currency && str(p.currency, 20).toUpperCase() !== currency) return false;
-      // Size check: parse "W × D" or "W x D" patterns
-      if (maxWidthCm > 0 || maxDepthCm > 0) {
-        const sizeMatch = String(p.sizeText || "").match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/);
-        if (sizeMatch) {
-          const w = parseFloat(sizeMatch[1]), d = parseFloat(sizeMatch[2]);
-          if (maxWidthCm > 0 && w > maxWidthCm) return false;
-          if (maxDepthCm > 0 && d > maxDepthCm) return false;
-        }
-      }
-      return true;
-    }).map(p => ({
-      title: str(p.title, 120),
-      url: p.url,
-      shop: str(p.shop, 60),
-      price: p.price,
-      currency: currency || validCurrency(str(p.currency, 20).toUpperCase()),
-      image: p.image,
-      sizeText: str(p.sizeText, 60),
-      checkedAt: now
-    })).slice(0, 5);
-  } catch {
-    return [];
+    const fromGpt = Boolean(process.env.OPENAI_API_KEY);
+    const candidates = parsed.products.flatMap(p => {
+      if (!p || typeof p.url !== "string" || !/^https:\/\//i.test(p.url)) return [];
+      const price = Number(p.price);
+      if (!Number.isFinite(price) || price <= 0) return [];
+      if (maxPrice > 0 && price > maxPrice) return [];
+      if (fromGpt ? p.inStock === false : p.inStock !== true) return [];
+      if (!fromGpt && (typeof p.image !== "string" || !/^https:\/\//i.test(p.image))) return [];
+      if (currency && str(p.currency, 20).toUpperCase() !== currency) return [];
+      const sizeText = str(p.sizeText, 60);
+      const simpleCm = sizeText.match(/^(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)\s*cm$/i);
+      const widthCm = Number.isFinite(p.widthCm) && p.widthCm > 0 ? p.widthCm : Number(simpleCm?.[1]) || null;
+      const depthCm = Number.isFinite(p.depthCm) && p.depthCm > 0 ? p.depthCm : Number(simpleCm?.[2]) || null;
+      if ((maxWidthCm > 0 && widthCm > maxWidthCm) || (maxDepthCm > 0 && depthCm > maxDepthCm)) return [];
+      return [{
+        title: str(p.title, 120),
+        url: p.url,
+        shop: str(p.shop, 60),
+        price: Math.round(price * 100) / 100,
+        currency: currency || validCurrency(str(p.currency, 20).toUpperCase()),
+        image: typeof p.image === "string" ? p.image : "",
+        sizeText,
+        widthCm,
+        depthCm,
+        checkedAt: now
+      }];
+    }).slice(0, 6);
+    // GPT search results are opened and checked (models can invent links); Gemini reads the pages itself (url_context).
+    const verified = fromGpt
+      ? (await Promise.all(candidates.map(c => verifyProductPage(c, controller.signal)))).filter(Boolean).slice(0, 5)
+      : candidates.slice(0, 5);
+    searchLog("found", query, parsed.products.length, "ok", candidates.length, "verified", verified.length, candidates.map(c => c.url).join(" "));
+    if (!verified.length) return await azFallback();
+    return verified;
+  } catch (e) {
+    console.error("[searchRealProduct] error for", query, e?.message);
+    searchLog("error", query, e?.message);
+    return await azFallback();
   } finally {
     clearTimeout(timer);
   }
@@ -503,6 +662,7 @@ Return ONLY JSON (no markdown):
 // Simple per-IP daily limit (per server instance)
 const buckets = {};
 function overLimit(req, bucket, limit, windowMs = 864e5) {
+  if (!(limit > 0)) return false;
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "x";
   const m = (buckets[bucket] ||= new Map());
   const now = Date.now(), hits = (m.get(ip) || []).filter(t => now - t < windowMs);
@@ -553,4 +713,4 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-module.exports = { country, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, STORES, maps, directory, buildItem, cleanItem, aiConfig, AI_MISSING, aiText, aiJson, searchRealProduct, overLimit, productKey, str, safeJson, body, cleanCity, send };
+module.exports = { country, validCode, validCurrency, validKinds, KIND_WORDS, knownStores, STORES, maps, directory, buildItem, cleanItem, geminiJson, openaiChat, searchRealProduct, overLimit, productKey, str, safeJson, body, cleanCity, send };
