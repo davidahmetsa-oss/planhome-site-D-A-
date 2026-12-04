@@ -12,7 +12,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400;1,9..144,600&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="app.css">
-  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body class="app">
 
@@ -60,12 +59,12 @@
     </div>
 
     <form class="panel form" data-auth-form novalidate>
-      <div class="tabs" role="tablist" aria-label="Account" data-auth-tabs>
-        <button type="button" role="tab" class="tab is-on" aria-selected="true" data-mode="signup" data-i18n="auth.register">Register</button>
-        <button type="button" role="tab" class="tab" aria-selected="false" data-mode="login" data-i18n="auth.login">Log in</button>
+      <div class="tabs" role="tablist" aria-label="Account" hidden>
+        <button type="button" role="tab" class="tab" aria-selected="false" data-mode="signup" data-i18n="auth.register" hidden>Register</button>
+        <button type="button" role="tab" class="tab is-on" aria-selected="true" data-mode="login" data-i18n="auth.login">Log in</button>
       </div>
 
-      <div class="field" data-signup-only>
+      <div class="field" data-signup-only hidden>
         <label for="name" data-i18n="auth.name">Your name</label>
         <input id="name" name="name" autocomplete="name" placeholder="e.g. Leyla…" data-i18n-ph="auth.name_ph">
       </div>
@@ -73,19 +72,14 @@
         <label for="email" data-i18n="auth.email">Email</label>
         <input id="email" name="email" type="email" autocomplete="email" required spellcheck="false">
       </div>
-      <div class="field" data-auth-pwd-field>
-        <div class="field__head">
-          <label for="password" data-i18n="auth.password">Password</label>
-          <button type="button" class="auth__link" data-auth-forgot data-i18n="auth.forgot" hidden>Forgot password?</button>
-        </div>
+      <div class="field">
+        <label for="password" data-i18n="auth.password">Password</label>
         <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
-        <small class="help" data-auth-pwd-help data-i18n="auth.pwd_help">At least 8 characters.</small>
+        <small class="help" data-i18n="auth.pwd_help">At least 8 characters.</small>
       </div>
       <p class="error" data-auth-error role="alert" hidden></p>
-      <button class="btn btn--ink btn--wide" type="submit" data-auth-submit data-i18n="auth.submit_signup">Create account</button>
+      <button class="btn btn--ink btn--wide" type="submit" data-auth-submit data-i18n="auth.submit_login">Log in</button>
       <p class="ok" data-auth-ok hidden></p>
-      <button type="button" class="auth__link auth__center" data-auth-resend data-i18n="auth.resend" hidden>Resend confirmation email</button>
-      <button type="button" class="auth__link auth__center" data-auth-back data-i18n="auth.back_login" hidden>← Back to log in</button>
     </form>
   </section>
 
@@ -231,12 +225,12 @@
       <span class="share-note" data-share-note aria-live="polite"></span>
     </div>
 
-    <div class="after panel" data-after>
+    <div class="after panel" data-after hidden>
       <div class="after__text">
         <p class="kicker kicker--olive" data-i18n="res.after_kicker">Your room, finished</p>
-        <h2 class="after__title" data-i18n="res.after_title">See the plan <em>in your own photo.</em></h2>
-        <p class="muted" data-i18n="res.after_desc">AI adds the items to your real room. It takes about 20 seconds.</p>
-        <button type="button" class="btn btn--ink" data-after-btn data-i18n="res.after_btn">Make my room photo</button>
+        <h2 class="after__title" data-i18n="res.after_title">See the plan — <em>inspiration based on your room.</em></h2>
+        <p class="muted" data-i18n="res.after_desc">AI generates a styled room preview from your layout and chosen items. It takes about 20 seconds.</p>
+        <button type="button" class="btn btn--ink" data-after-btn data-i18n="res.after_btn" hidden>Make my room photo</button>
         <p class="error" role="alert" data-after-error hidden></p>
       </div>
       <figure class="after__cmp" data-after-cmp hidden>
@@ -249,10 +243,13 @@
     </div>
 
     <div class="room3d" data-room3d>
-      <canvas role="img" aria-label="2D plan of the suggested items placed in your room"></canvas>
+      <canvas role="img" aria-label="2D floor plan of the suggested items placed in a room"></canvas>
       <div class="room3d__pins" data-pins></div>
       <div class="card3d" data-card aria-live="polite" hidden></div>
       <div class="room3d__tools">
+        <div class="tones" role="group" aria-label="Camera view" hidden>
+          <button type="button" class="is-on" data-cam="top" data-i18n="d3.cam_top">2D Plan</button>
+        </div>
         <div class="tones" role="group" aria-label="Wall color">
           <button type="button" data-tone="plan" hidden data-i18n="d3.paint_plan">Paint plan</button>
           <button type="button" data-tone="light" data-i18n="d3.light">Light</button>
@@ -270,10 +267,10 @@
         <button type="button" class="tool-btn tool-btn--light" data-rotate hidden title="Rotate selected piece (or press R)" data-i18n="d3.rotate">Rotate ↻</button>
         <button type="button" class="tool-btn tool-btn--light" data-move aria-pressed="false" data-i18n="d3.move">Move items</button>
         <button type="button" class="tool-btn tool-btn--light" data-reset hidden data-i18n="d3.reset">Reset</button>
-        <button type="button" class="tool-btn tool-btn--light" data-fullscreen title="Fullscreen" data-i18n-title="d3.fullscreen">⛶</button>
+        <button type="button" class="tool-btn tool-btn--light" data-fullscreen title="Fullscreen 2D" data-i18n-title="d3.fullscreen">⛶</button>
         <button type="button" class="tool-btn" data-snap data-i18n="d3.save_img">Save image</button>
       </div>
-      <p class="room3d__note" data-room-note data-i18n="d3.note">2D plan of your room. Tap a price to see details.</p>
+      <p class="room3d__note" data-room-note data-i18n="d3.note">2D floor plan of your room. Tap a price to see details.</p>
     </div>
 
     <div class="results__grid">
@@ -365,6 +362,13 @@
   </section>
 
 </main>
+
+<footer class="footer footer--compact wrap">
+  <div class="footer__links">
+    <span>Contact: <a href="mailto:hello@planhome.co">hello@planhome.co</a></span>
+    <a href="/privacy">Privacy</a>
+  </div>
+</footer>
 
 <script src="config.js"></script>
 <script src="countries.js"></script>

@@ -41,6 +41,7 @@
       </div>
       <a href="#how" data-i18n="nav.how">How it works</a>
       <a href="#shops" data-i18n="nav.shops">Shops</a>
+      <a href="#installers" data-i18n="home.installers">Installers</a>
       <a href="app.html" class="btn btn--cream btn--sm" data-i18n="nav.try">Try PlanHome</a>
     </nav>
   </div>
@@ -238,6 +239,12 @@
       <p class="kicker kicker--olive" data-i18n="home.shops_kicker">Where we send you</p>
       <h2 id="shops-title" class="shops__title" data-i18n="home.shops_title">The shops you already know. <em>In 190 countries.</em></h2>
       <p class="muted">For each item we point you to real shops, online markets, bazaars or second-hand sites in your city. You choose which. Our own lists for 50+ countries, and live web search for every city everywhere else.</p>
+      <form class="local-search" action="https://www.google.com/maps/search/" target="_blank" rel="noopener" data-map-search="home.map_shops">
+        <input type="hidden" name="api" value="1">
+        <label for="shop-location" data-i18n="home.search_location">City and country</label>
+        <input id="shop-location" name="query" type="text" required maxlength="100" pattern=".*\S.*">
+        <button class="btn btn--ink btn--sm" data-i18n="home.find_shops">Find shops on Maps</button>
+      </form>
     </div>
     <ul class="shops__list reveal" aria-label="Some of the shops PlanHome searches">
       <li><b>IKEA</b><span>50+ countries</span></li>
@@ -253,7 +260,7 @@
       <li><b>XXXLutz</b><span>Germany</span></li>
       <li><b>Maisons du Monde</b><span>France</span></li>
       <li><b>Wayfair</b><span>USA</span></li>
-            <li><b>Target</b><span>USA</span></li>
+      <li><b>Target</b><span>USA</span></li>
       <li><b>Trendyol</b><span>Online market · Türkiye</span></li>
       <li><b>Birmarket</b><span>Online market · Azerbaijan</span></li>
       <li><b>Lilo Mall</b><span>Bazaar · Tbilisi</span></li>
@@ -288,20 +295,29 @@
     <div class="partners__col reveal">
       <p class="kicker kicker--olive">For stores</p>
       <h3>Be the shop people buy from after they've seen it in their room.</h3>
-      <a class="link" href="partner.html?type=store">Talk to us about listing →</a>
+      <a class="link" href="mailto:hello@planhome.co?subject=PlanHome%20store%20listing&amp;body=Shop%20name%3A%0D%0ACity%20and%20country%3A%0D%0AWebsite%3A">Talk to us about listing →</a>
     </div>
-    <div class="partners__col reveal">
-      <p class="kicker kicker--olive">For installers</p>
-      <h3>Get jobs from people who already know what they bought.</h3>
-      <a class="link" href="partner.html?type=installer">Join as an installer →</a>
-    </div>
+    <section id="installers" class="partners__col reveal" aria-labelledby="installers-title">
+      <p class="kicker kicker--olive" data-i18n="home.installers">Installers</p>
+      <h3 id="installers-title" data-i18n="home.installer_heading">Find someone to assemble your furniture.</h3>
+      <form class="local-search" action="https://www.google.com/maps/search/" target="_blank" rel="noopener" data-map-search="home.map_installers">
+        <input type="hidden" name="api" value="1">
+        <label for="installer-location" data-i18n="home.search_location">City and country</label>
+        <input id="installer-location" name="query" type="text" required maxlength="100" pattern=".*\S.*">
+        <button class="btn btn--ink btn--sm" data-i18n="home.find_installers">Find installers on Maps</button>
+      </form>
+      <a class="link" href="mailto:hello@planhome.co?subject=PlanHome%20installer%20listing&amp;body=Name%20or%20business%3A%0D%0ACity%20and%20country%3A%0D%0AServices%3A">Join as an installer →</a>
+    </section>
   </section>
 </main>
 
 <footer class="footer wrap">
   <a href="#top" class="brand"><img src="logo.svg" alt="" width="24" height="24"><span class="wordmark wordmark--sm">Plan<em>Home</em></span></a>
   <span>© 2026 PlanHome.co · Photos from Unsplash</span>
-  <a class="link" href="partner.html?type=contact">Contact</a>
+  <div class="footer__links">
+    <span>Contact: <a href="mailto:hello@planhome.co">hello@planhome.co</a></span>
+    <a href="/privacy">Privacy</a>
+  </div>
 </footer>
 
 <script src="i18n.js"></script>

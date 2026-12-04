@@ -1,6 +1,42 @@
-// Landing page interactions. No library, no loader.
+// Shared page interactions. No library, no loader.
 
-initI18n();
+function showCookieNotice() {
+  const storageKey = "planhome_cookie_notice_dismissed";
+  try {
+    if (localStorage.getItem(storageKey) === "1") return;
+  } catch {
+    // The notice remains dismissible when the browser blocks storage.
+  }
+
+  const notice = document.createElement("aside");
+  notice.className = "cookie-notice";
+  notice.setAttribute("aria-label", "Cookie notice");
+  notice.innerHTML = `
+    <p>We use one essential cookie to keep you logged in. No tracking. <a href="/privacy">Privacy</a></p>
+    <button type="button">OK</button>
+  `;
+  notice.querySelector("button").addEventListener("click", () => {
+    try {
+      localStorage.setItem(storageKey, "1");
+    } catch {
+      // Dismiss for the current page even if the choice cannot be saved.
+    }
+    notice.remove();
+  });
+  document.body.append(notice);
+}
+
+showCookieNotice();
+
+// Only the landing page loads the translation script.
+if (typeof initI18n === "function") initI18n();
+
+document.querySelectorAll("[data-map-search]").forEach(form => {
+  form.addEventListener("formdata", ({ formData }) => {
+    const location = formData.get("query").trim();
+    formData.set("query", `${t(form.dataset.mapSearch)} ${location}`);
+  });
+});
 
 // Nav turns solid after the hero
 const nav = document.querySelector("[data-nav]");
@@ -27,12 +63,17 @@ document.querySelectorAll(".ph img").forEach(img => {
 });
 
 // Fade-up on scroll
-const io = new IntersectionObserver(entries => {
-  entries.forEach(e => {
-    if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
+if (hero) {
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.remove("is-pending"); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.15 });
+  document.querySelectorAll(".reveal").forEach(el => {
+    el.classList.add("is-pending");
+    io.observe(el);
   });
-}, { threshold: 0.15 });
-document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+}
 
 // index.html#demo -> buttons open the app in demo mode (sample data)
 if (location.hash === "#demo") {

@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Account — PlanHome</title>
+  <title>Log in — PlanHome</title>
   <meta name="theme-color" content="#F4F1EA">
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400;1,9..144,600&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
   <style>
     :root {
       --cream: #F4F1EA;
@@ -23,536 +24,240 @@
       --sans: "Geist", system-ui, -apple-system, sans-serif;
     }
     * { box-sizing: border-box; }
-    [hidden] { display: none !important; }
-    html, body { min-height: 100%; margin: 0; }
+    html, body { margin: 0; }
     body {
       background: var(--cream);
       color: var(--ink);
       font-family: var(--sans);
       display: grid;
       place-items: center;
+      align-content: center;
+      min-height: 100dvh;
       padding: 24px 16px;
       -webkit-font-smoothing: antialiased;
     }
     .card {
       width: 100%;
-      max-width: 420px;
+      max-width: 400px;
       background: var(--paper);
       border: 1px solid var(--line);
       border-radius: 14px;
       padding: 32px 28px;
       box-shadow: 0 18px 40px -24px rgba(28, 28, 25, 0.25);
     }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      text-decoration: none;
-      color: var(--ink);
-      margin-bottom: 20px;
-    }
-    .wordmark {
-      font: 600 22px/1 var(--serif);
-      letter-spacing: -0.02em;
-    }
-    .wordmark em {
-      font-style: italic;
-      font-weight: 400;
-      color: var(--olive);
-    }
-    .kicker {
-      margin: 0 0 8px;
-      font: 600 11.5px/1 var(--sans);
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-      color: var(--olive);
-    }
-    h1 {
-      font: 400 30px/1.1 var(--serif);
-      letter-spacing: -0.025em;
-      margin: 0 0 8px;
-    }
-    .lead {
-      margin: 0 0 22px;
-      font-size: 14.5px;
-      line-height: 1.5;
-      color: var(--muted);
-    }
-    .tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      border: 1px solid var(--ink);
-      border-radius: 999px;
-      padding: 3px;
-      margin-bottom: 20px;
-    }
-    .tab {
-      min-height: 38px;
-      border: 0;
-      border-radius: 999px;
-      background: transparent;
-      font: 600 14px var(--sans);
-      color: var(--ink);
-      cursor: pointer;
-      transition: background-color 0.15s, color 0.15s;
-    }
-    .tab.is-on {
-      background: var(--ink);
-      color: var(--paper);
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-bottom: 15px;
-    }
-    .field__head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 10px;
-    }
-    label {
-      font-size: 13.5px;
-      font-weight: 600;
-    }
-    .pwd-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-    input[type="text"],
-    input[type="email"],
-    input[type="password"] {
-      width: 100%;
-      padding: 12px 14px;
-      font: 400 15.5px var(--sans);
-      color: var(--ink);
-      background: #FFF;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      outline: none;
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); margin-bottom: 22px; }
+    .wordmark { font: 600 22px/1 var(--serif); letter-spacing: -0.02em; }
+    .wordmark em { font-style: italic; font-weight: 400; color: var(--olive); }
+    .kicker { margin: 0 0 8px; font: 600 11.5px/1 var(--sans); text-transform: uppercase; letter-spacing: 0.12em; color: var(--olive); }
+    h1 { font: 400 32px/1.08 var(--serif); letter-spacing: -0.025em; margin: 0 0 10px; }
+    .lead { margin: 0 0 22px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+    .tabs { display: flex; gap: 6px; padding: 4px; background: var(--cream); border-radius: 999px; margin-bottom: 18px; }
+    .tabs[hidden] { display: none; }
+    .tab { flex: 1; padding: 8px 12px; border: 0; border-radius: 999px; background: transparent; font: 600 13.5px var(--sans); color: var(--muted); cursor: pointer; }
+    .tab.is-on { background: #FFF; color: var(--ink); box-shadow: 0 2px 6px rgba(28, 28, 25, 0.08); }
+    .field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 16px; }
+    .field[hidden] { display: none; }
+    label { font-size: 13.5px; font-weight: 600; }
+    input[type="email"], input[type="password"], input[type="text"] {
+      width: 100%; padding: 12px 14px; font: 400 16px var(--sans); color: var(--ink);
+      background: #FFF; border: 1px solid var(--line); border-radius: 10px; outline: none;
       transition: border-color 0.15s, box-shadow 0.15s;
     }
-    .pwd-wrap input {
-      padding-right: 64px;
-    }
-    input:focus {
-      border-color: var(--olive);
-      box-shadow: 0 0 0 3px rgba(63, 78, 51, 0.14);
-    }
-    .toggle-pwd {
-      position: absolute;
-      right: 10px;
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font: 600 12.5px var(--sans);
-      padding: 4px 6px;
-      cursor: pointer;
-    }
-    .toggle-pwd:hover { color: var(--ink); }
-    .help {
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-    .text-link {
-      border: 0;
-      background: none;
-      padding: 0;
-      font: 600 13px var(--sans);
-      color: var(--olive);
-      cursor: pointer;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-    .text-link:hover { color: var(--olive-dark); }
+    input:focus { border-color: var(--olive); box-shadow: 0 0 0 3px rgba(63, 78, 51, 0.14); }
     .btn {
-      width: 100%;
-      padding: 13px 18px;
-      font: 600 15px var(--sans);
-      color: var(--paper);
-      background: var(--ink);
-      border: 0;
-      border-radius: 999px;
-      cursor: pointer;
+      width: 100%; padding: 13px 18px; font: 600 15px var(--sans); color: var(--paper);
+      background: var(--ink); border: 0; border-radius: 999px; cursor: pointer;
       transition: background-color 0.15s, transform 0.1s;
     }
     .btn:hover:not(:disabled) { background: var(--olive-dark); }
-    .btn:active:not(:disabled) { transform: scale(0.99); }
     .btn:disabled { opacity: 0.65; cursor: wait; }
-    .btn--ghost {
-      background: transparent;
-      color: var(--ink);
-      border: 1px solid var(--ink);
-      margin-top: 10px;
-    }
-    .btn--ghost:hover:not(:disabled) {
-      background: var(--ink);
-      color: var(--paper);
-    }
-    .msg {
-      margin: 0 0 14px;
-      padding: 11px 13px;
-      border-radius: 8px;
-      font-size: 13.5px;
-      line-height: 1.45;
-    }
-    .msg--error { background: #FDECEA; color: #8A1F11; }
-    .msg--ok { background: #ECF2E7; color: #263A1A; }
-    .resend-row {
-      margin: 10px 0 0;
-      text-align: center;
-      font-size: 13px;
-      color: var(--muted);
-    }
-    .back-row {
-      margin: 16px 0 0;
-      text-align: center;
-    }
+    .link { background: none; border: 0; padding: 0; font: 500 13.5px var(--sans); color: var(--olive); cursor: pointer; text-decoration: underline; }
+    .row-between { display: flex; justify-content: flex-end; margin: -6px 0 14px; }
+    .error, .ok { margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; font-size: 13.5px; line-height: 1.4; }
+    .error { background: #FDECEA; color: #8A1F11; }
+    .ok { background: #E9F2E4; color: #26471B; }
+    .error[hidden], .ok[hidden] { display: none; }
     .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-    .fine { margin: 16px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); text-align: center; }
   </style>
 </head>
 <body>
   <main class="card">
-    <a href="/" class="brand" aria-label="PlanHome home">
+    <div class="brand">
       <img src="/logo.svg" alt="" width="32" height="32">
       <span class="wordmark" translate="no">Plan<em>Home</em></span>
-    </a>
+    </div>
+    <p class="kicker">PlanHome account</p>
+    <h1 data-heading>Log in to PlanHome.</h1>
+    <p class="lead" data-lead>Enter your email and password to continue.</p>
 
-    <p class="kicker" data-kicker>Account</p>
-    <h1 data-title>Welcome back.</h1>
-    <p class="lead" data-lead>Log in to open PlanHome and save your room plans.</p>
-
-    <div class="tabs" role="tablist" aria-label="Account" data-tabs>
-      <button type="button" role="tab" class="tab is-on" aria-selected="true" data-mode-tab="login">Log in</button>
-      <button type="button" role="tab" class="tab" aria-selected="false" data-mode-tab="signup">Sign up</button>
+    <div class="tabs" role="tablist" aria-label="Account" hidden>
+      <button type="button" role="tab" class="tab is-on" aria-selected="true" data-mode="login">Log in</button>
+      <button type="button" role="tab" class="tab" aria-selected="false" data-mode="signup" hidden>Sign up</button>
     </div>
 
-    <div class="msg msg--error" data-error role="alert" hidden></div>
-    <div class="msg msg--ok" data-ok role="status" hidden></div>
-
     <form data-auth-form novalidate>
-      <div class="field" data-field="name" hidden>
-        <label for="name">Your name</label>
-        <input id="name" name="name" type="text" autocomplete="name" maxlength="80" placeholder="e.g. Leyla">
-      </div>
-
-      <div class="field" data-field="email">
+      <div class="field" data-email-field>
         <label for="email">Email</label>
         <input id="email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" placeholder="name@gmail.com" required autofocus>
       </div>
-
-      <div class="field" data-field="password">
-        <div class="field__head">
-          <label for="password" data-pwd-label>Password</label>
-          <button type="button" class="text-link" data-go-forgot>Forgot password?</button>
-        </div>
-        <div class="pwd-wrap">
-          <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required>
-          <button type="button" class="toggle-pwd" data-toggle-pwd="password" aria-label="Show password">Show</button>
-        </div>
-        <small class="help" data-pwd-help hidden>At least 8 characters.</small>
+      <div class="field" data-password-field>
+        <label for="password" data-pw-label>Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required>
       </div>
-
-      <div class="field" data-field="confirm" hidden>
-        <label for="confirm">Confirm new password</label>
-        <div class="pwd-wrap">
-          <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="8">
-          <button type="button" class="toggle-pwd" data-toggle-pwd="confirm" aria-label="Show password">Show</button>
-        </div>
+      <div class="row-between" data-forgot-row>
+        <button type="button" class="link" data-forgot-btn>Forgot password?</button>
       </div>
-
       <div class="hp" aria-hidden="true">
         <label for="website">Website</label>
         <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
       </div>
-
+      <p class="error" data-error role="alert" hidden></p>
+      <p class="ok" data-ok role="status" hidden></p>
       <button class="btn" type="submit" data-submit>Log in</button>
     </form>
-
-    <div class="resend-row" data-resend-row hidden>
-      Didn't get the email?
-      <button type="button" class="text-link" data-resend>Resend confirmation link</button>
-    </div>
-
-    <div class="back-row" data-back-row hidden>
-      <button type="button" class="text-link" data-go-login>← Back to log in</button>
-    </div>
-
-    <p class="fine" data-fine>Protected by email verification. Your room plans stay private to your account.</p>
+    <p style="margin:14px 0 0;text-align:center;" data-back-row hidden>
+      <button type="button" class="link" data-back-login>Back to log in</button>
+    </p>
   </main>
+  <footer class="footer footer--compact">
+    <div class="footer__links">
+      <span>Contact: <a href="mailto:hello@planhome.co">hello@planhome.co</a></span>
+      <a href="/privacy">Privacy</a>
+    </div>
+  </footer>
 
   <script>
-    const params = new URLSearchParams(location.search);
+    const qs = new URLSearchParams(location.search);
     const form = document.querySelector("[data-auth-form]");
-    const tabsEl = document.querySelector("[data-tabs]");
-    const kickerEl = document.querySelector("[data-kicker]");
-    const titleEl = document.querySelector("[data-title]");
-    const leadEl = document.querySelector("[data-lead]");
+    const emailField = document.querySelector("[data-email-field]");
+    const passwordField = document.querySelector("[data-password-field]");
+    const forgotRow = document.querySelector("[data-forgot-row]");
+    const backRow = document.querySelector("[data-back-row]");
+    const emailInput = document.getElementById("email");
+    const pwInput = document.getElementById("password");
     const errEl = document.querySelector("[data-error]");
     const okEl = document.querySelector("[data-ok]");
     const submitBtn = document.querySelector("[data-submit]");
-    const resendRow = document.querySelector("[data-resend-row]");
-    const resendBtn = document.querySelector("[data-resend]");
-    const backRow = document.querySelector("[data-back-row]");
-    const fineEl = document.querySelector("[data-fine]");
+    const heading = document.querySelector("[data-heading]");
+    const lead = document.querySelector("[data-lead]");
 
-    const fName = document.querySelector('[data-field="name"]');
-    const fEmail = document.querySelector('[data-field="email"]');
-    const fPwd = document.querySelector('[data-field="password"]');
-    const fConfirm = document.querySelector('[data-field="confirm"]');
-    const pwdLabel = document.querySelector("[data-pwd-label]");
-    const pwdHelp = document.querySelector("[data-pwd-help]");
-    const forgotLink = document.querySelector("[data-go-forgot]");
-
-    const nameIn = document.getElementById("name");
-    const emailIn = document.getElementById("email");
-    const pwdIn = document.getElementById("password");
-    const confirmIn = document.getElementById("confirm");
-
-    let mode = "login";
-    let token = params.get("token") || "";
-    let lastEmail = "";
-
-    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    let action = "login";
+    const urlMode = qs.get("mode");
+    const urlToken = qs.get("token") || "";
 
     function safeNext() {
-      const next = params.get("next") || "/app.html";
+      const next = qs.get("next") || "/app.html";
       return next.startsWith("/") && !next.startsWith("//") ? next : "/app.html";
     }
 
-    function clearMessages() {
+    function setMode(next) {
+      action = next === "forgot" || next === "reset" ? next : "login";
       errEl.hidden = true;
       okEl.hidden = true;
-    }
-
-    function showError(msg) {
-      okEl.hidden = true;
-      errEl.textContent = msg;
-      errEl.hidden = false;
-    }
-
-    function showOk(msg) {
-      errEl.hidden = true;
-      okEl.textContent = msg;
-      okEl.hidden = false;
-    }
-
-    function setMode(nextMode, keepMessages = false) {
-      mode = nextMode;
-      if (!keepMessages) clearMessages();
-      resendRow.hidden = true;
-
-      document.querySelectorAll("[data-mode-tab]").forEach(btn => {
-        const on = btn.dataset.modeTab === mode;
-        btn.classList.toggle("is-on", on);
-        btn.setAttribute("aria-selected", on ? "true" : "false");
-      });
-
-      const isLogin = mode === "login";
-      const isSignup = mode === "signup";
-      const isForgot = mode === "forgot";
-      const isReset = mode === "reset";
-      const isVerify = mode === "verify";
-
-      tabsEl.hidden = !(isLogin || isSignup);
-      form.hidden = isVerify;
-      backRow.hidden = !(isForgot || isReset || isVerify);
-      fineEl.hidden = isVerify;
-
-      fName.hidden = !isSignup;
-      fEmail.hidden = !(isLogin || isSignup || isForgot);
-      fPwd.hidden = !(isLogin || isSignup || isReset);
-      fConfirm.hidden = !isReset;
-      forgotLink.hidden = !isLogin;
-      pwdHelp.hidden = !(isSignup || isReset);
-
-      pwdIn.autocomplete = isLogin ? "current-password" : "new-password";
-      pwdLabel.textContent = isReset ? "New password" : "Password";
-
-      if (isLogin) {
-        kickerEl.textContent = "Account";
-        titleEl.textContent = "Welcome back.";
-        leadEl.textContent = "Log in with your email and password to open PlanHome.";
+      emailField.hidden = action === "reset";
+      passwordField.hidden = action === "forgot";
+      forgotRow.hidden = action !== "login";
+      backRow.hidden = action === "login";
+      if (action === "login") {
+        heading.textContent = "Log in to PlanHome.";
+        lead.textContent = "Enter your email and password to continue.";
+        pwInput.autocomplete = "current-password";
         submitBtn.textContent = "Log in";
-      } else if (isSignup) {
-        kickerEl.textContent = "Free account";
-        titleEl.textContent = "Create your account.";
-        leadEl.textContent = "Sign up to plan rooms and save your shopping lists.";
-        submitBtn.textContent = "Create account";
-      } else if (isForgot) {
-        kickerEl.textContent = "Reset password";
-        titleEl.textContent = "Forgot your password?";
-        leadEl.textContent = "Enter your email and we will send you a link to set a new password.";
+      } else if (action === "forgot") {
+        heading.textContent = "Reset password.";
+        lead.textContent = "We will send a reset link to your email.";
         submitBtn.textContent = "Send reset link";
-      } else if (isReset) {
-        kickerEl.textContent = "Reset password";
-        titleEl.textContent = "Choose a new password.";
-        leadEl.textContent = "Enter a new password of at least 8 characters.";
-        submitBtn.textContent = "Save new password";
-      } else if (isVerify) {
-        kickerEl.textContent = "Email verification";
-        titleEl.textContent = "Confirming your email…";
-        leadEl.textContent = "Just a moment while we activate your account.";
+      } else if (action === "reset") {
+        heading.textContent = "Choose a new password.";
+        lead.textContent = "Enter a new password (at least 8 characters).";
+        pwInput.autocomplete = "new-password";
+        submitBtn.textContent = "Update password";
       }
     }
 
-    document.querySelectorAll("[data-mode-tab]").forEach(btn => {
-      btn.addEventListener("click", () => setMode(btn.dataset.modeTab));
-    });
-    forgotLink.addEventListener("click", () => setMode("forgot"));
-    document.querySelector("[data-go-login]").addEventListener("click", () => {
-      token = "";
-      if (location.search) history.replaceState(null, "", location.pathname);
-      setMode("login");
-    });
+    document.querySelector("[data-forgot-btn]").addEventListener("click", () => setMode("forgot"));
+    document.querySelector("[data-back-login]").addEventListener("click", () => setMode("login"));
 
-    document.querySelectorAll("[data-toggle-pwd]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const input = document.getElementById(btn.dataset.togglePwd);
-        const show = input.type === "password";
-        input.type = show ? "text" : "password";
-        btn.textContent = show ? "Hide" : "Show";
-      });
-    });
-
-    async function postAuth(payload) {
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const err = new Error(data.error || "Something went wrong. Please try again.");
-        err.code = data.code || "";
-        throw err;
-      }
-      return data;
-    }
-
-    resendBtn.addEventListener("click", async () => {
-      const email = (lastEmail || emailIn.value).trim();
-      if (!EMAIL_RE.test(email)) {
-        showError("Please enter your email address first.");
-        return;
-      }
-      resendBtn.disabled = true;
+    async function verifyTokenFromUrl() {
+      heading.textContent = "Confirming email…";
+      lead.textContent = "Just a second.";
+      form.hidden = true;
       try {
-        const data = await postAuth({ action: "resend-verification", email });
-        showOk(data.message || "A new confirmation link has been sent.");
-      } catch (err) {
-        showError(err.message);
-      } finally {
-        resendBtn.disabled = false;
+        const r = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ action: "verify", token: urlToken })
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Could not verify your email.");
+        location.replace(safeNext());
+      } catch (e) {
+        form.hidden = false;
+        setMode("login");
+        errEl.textContent = e.message;
+        errEl.hidden = false;
       }
-    });
+    }
+
+    if (urlMode === "verify" && urlToken) verifyTokenFromUrl();
+    else if (urlMode === "reset" && urlToken) setMode("reset");
+    else setMode("login");
 
     form.addEventListener("submit", async e => {
       e.preventDefault();
-      clearMessages();
-      const hp = document.getElementById("website").value;
-      const email = emailIn.value.trim().toLowerCase();
-      const password = pwdIn.value;
-      const name = nameIn.value.trim();
+      errEl.hidden = true;
+      okEl.hidden = true;
+      const email = emailInput.value.trim();
+      const password = pwInput.value;
 
-      if (mode === "login" || mode === "signup" || mode === "forgot") {
-        if (!EMAIL_RE.test(email)) {
-          showError("Please enter a valid email, like name@gmail.com.");
-          emailIn.focus();
-          return;
-        }
-      }
-      if (mode === "login" && !password) {
-        showError("Please enter your password.");
-        pwdIn.focus();
+      if (action !== "reset" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        errEl.textContent = "Please enter a real email address.";
+        errEl.hidden = false;
+        emailInput.focus();
         return;
       }
-      if ((mode === "signup" || mode === "reset") && password.length < 8) {
-        showError("Password needs at least 8 characters.");
-        pwdIn.focus();
-        return;
-      }
-      if (mode === "reset" && password !== confirmIn.value) {
-        showError("Passwords do not match.");
-        confirmIn.focus();
+      if (action !== "forgot" && password.length < 8) {
+        errEl.textContent = "Password needs at least 8 characters.";
+        errEl.hidden = false;
+        pwInput.focus();
         return;
       }
 
-      const origLabel = submitBtn.textContent;
       submitBtn.disabled = true;
-      submitBtn.textContent = mode === "signup" ? "Creating account…"
-        : mode === "forgot" ? "Sending link…"
-        : mode === "reset" ? "Saving password…"
-        : "Logging in…";
-
+      submitBtn.textContent = action === "forgot" ? "Sending…" : action === "reset" ? "Updating…" : "Logging in…";
       try {
-        if (mode === "signup") {
-          lastEmail = email;
-          const data = await postAuth({ action: "signup", name, email, password, website: hp });
-          showOk(data.message || "Check your email and click the confirmation link.");
-          resendRow.hidden = false;
-          pwdIn.value = "";
-        } else if (mode === "login") {
-          lastEmail = email;
-          await postAuth({ action: "login", email, password, website: hp });
-          location.replace(safeNext() + (location.hash || ""));
-          return;
-        } else if (mode === "forgot") {
-          await postAuth({ action: "forgot", email, website: hp });
-          showOk("If an account exists for that email, we sent a password reset link. Check your inbox.");
-        } else if (mode === "reset") {
-          await postAuth({ action: "reset", token, password, website: hp });
-          showOk("Password updated! Opening PlanHome…");
-          setTimeout(() => location.replace("/app.html"), 900);
+        const payload = action === "reset"
+          ? { action: "reset", token: urlToken, password }
+          : action === "forgot"
+            ? { action: "forgot", email, website: document.getElementById("website").value }
+            : { action: "login", email, password, website: document.getElementById("website").value };
+        const res = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Request failed. Please try again.");
+        if (action === "forgot") {
+          okEl.textContent = data.message || "Check your email for a reset link.";
+          okEl.hidden = false;
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Send reset link";
           return;
         }
+        location.replace(safeNext() + (location.hash || ""));
       } catch (err) {
-        showError(err.message);
-        if (err.code === "unverified") {
-          lastEmail = email;
-          resendRow.hidden = false;
-        }
-      } finally {
+        errEl.textContent = err.message;
+        errEl.hidden = false;
         submitBtn.disabled = false;
-        submitBtn.textContent = origLabel;
+        setMode(action);
+        errEl.textContent = err.message;
+        errEl.hidden = false;
       }
     });
-
-    async function runVerify() {
-      setMode("verify");
-      if (!token) {
-        titleEl.textContent = "Invalid link.";
-        leadEl.textContent = "This confirmation link is missing a token.";
-        showError("Please request a new confirmation link from the sign-in page.");
-        return;
-      }
-      try {
-        await postAuth({ action: "verify", token });
-        titleEl.textContent = "Email verified.";
-        leadEl.textContent = "Your account is active. Opening PlanHome…";
-        showOk("Welcome to PlanHome!");
-        setTimeout(() => location.replace(safeNext()), 800);
-      } catch (err) {
-        titleEl.textContent = "Verification failed.";
-        leadEl.textContent = "We could not verify this link.";
-        showError(err.message);
-      }
-    }
-
-    const initialMode = params.get("mode");
-    if (initialMode === "verify") {
-      runVerify();
-    } else if (initialMode === "reset" && token) {
-      setMode("reset");
-    } else if (initialMode === "signup" || initialMode === "forgot") {
-      setMode(initialMode);
-    } else {
-      setMode("login");
-    }
   </script>
+  <script src="/script.js"></script>
 </body>
 </html>

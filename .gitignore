@@ -1,5 +1,7 @@
-.env
-.env.*
 node_modules/
+.env
+.env.local
+.env.*
+.vercel/
 .DS_Store
 .local-auth-users.json

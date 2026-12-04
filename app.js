@@ -15,12 +15,12 @@ const IS_LOCAL = location.hostname === "localhost" || location.hostname === "127
 let localPreview = false; // set true on localhost when no /api/* serverless backend is running
 let sb = null;
 let session = null;
-let authUser = null; // cookie-backed user from /api/auth
 let photo = null;  // { dataUrl, base64, mime } main view
 let photo2 = null; // optional other side of the room
 let thumbUrl = "";  // small picture shown for saved rooms
 const demoRooms = []; // demo mode: rooms "saved" in this tab only
 let room3d = null;
+let viewPrefs = { tone: null, floor: "oak", dims: false };
 let last = null;        // { data, req } of the latest result
 let wantSave = false;   // guest clicked "Save my room" and is logging in
 const SHARED = location.hash.startsWith("#plan="); // opened from a share link
@@ -29,13 +29,7 @@ const SHARED = location.hash.startsWith("#plan="); // opened from a share link
 initI18n();
 document.addEventListener("planhome:langchange", () => {
   applyTranslations();
-  if (authBtn) {
-    authBtn.textContent = mode === "signup"
-      ? t("auth.submit_signup", "Create account")
-      : mode === "forgot"
-        ? t("auth.submit_forgot", "Send reset link")
-        : t("auth.submit_login", "Log in");
-  }
+  if (authBtn) authBtn.textContent = mode === "signup" ? t("auth.submit_signup", "Create account") : t("auth.submit_login", "Log in");
   if (last) renderResults(last.data, last.req, { keepPlace: true });
 });
 
@@ -44,158 +38,59 @@ const authForm = $("[data-auth-form]");
 const authErr = $("[data-auth-error]");
 const authOk = $("[data-auth-ok]");
 const authBtn = $("[data-auth-submit]");
-const authTabs = $("[data-auth-tabs]");
-const authPwdField = $("[data-auth-pwd-field]");
-const authPwdHelp = $("[data-auth-pwd-help]");
-const authForgotBtn = $("[data-auth-forgot]");
-const authBackBtn = $("[data-auth-back]");
-const authResendBtn = $("[data-auth-resend]");
-let mode = "signup";
-
-function setAuthMode(nextMode) {
-  mode = nextMode;
-  authForm.querySelectorAll("[data-mode]").forEach(btn => {
-    const on = btn.dataset.mode === mode;
-    btn.classList.toggle("is-on", on);
-    btn.setAttribute("aria-selected", on);
-  });
-  const isSignup = mode === "signup";
-  const isLogin = mode === "login";
-  const isForgot = mode === "forgot";
-
-  if (authTabs) authTabs.hidden = isForgot;
-  authForm.querySelector("[data-signup-only]").hidden = !isSignup;
-  if (authPwdField) authPwdField.hidden = isForgot;
-  if (authPwdHelp) authPwdHelp.hidden = !isSignup;
-  if (authForgotBtn) authForgotBtn.hidden = !isLogin;
-  if (authBackBtn) authBackBtn.hidden = !isForgot;
-  if (authResendBtn) authResendBtn.hidden = true;
-  $("#password").required = !isForgot;
-  $("#password").autocomplete = isSignup ? "new-password" : "current-password";
-  authBtn.textContent = isSignup
-    ? t("auth.submit_signup", "Create account")
-    : isForgot
-      ? t("auth.submit_forgot", "Send reset link")
-      : t("auth.submit_login", "Log in");
-  authErr.hidden = true;
-  authOk.hidden = true;
-}
+let mode = "login";
 
 authForm.querySelectorAll("[data-mode]").forEach(tab => {
-  tab.addEventListener("click", () => setAuthMode(tab.dataset.mode));
-});
-authForgotBtn?.addEventListener("click", () => setAuthMode("forgot"));
-authBackBtn?.addEventListener("click", () => setAuthMode("login"));
-
-authResendBtn?.addEventListener("click", async () => {
-  const email = $("#email").value.trim().toLowerCase();
-  if (!/^\S+@\S+\.\S+$/.test(email)) return fail(authErr, "Please enter a real email address.");
-  authResendBtn.disabled = true;
-  try {
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ action: "resend-verification", email })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Could not resend confirmation email.");
+  tab.addEventListener("click", () => {
+    mode = "login";
+    authForm.querySelector("[data-signup-only]").hidden = true;
+    $("#password").autocomplete = "current-password";
+    authBtn.textContent = t("auth.submit_login", "Log in");
     authErr.hidden = true;
-    authOk.textContent = data.message || "Check your email for the confirmation link.";
-    authOk.hidden = false;
-  } catch (err) {
-    fail(authErr, err.message);
-  } finally {
-    authResendBtn.disabled = false;
-  }
+    authOk.hidden = true;
+  });
 });
 
 authForm.addEventListener("submit", async e => {
   e.preventDefault();
-  if (DEMO || localPreview) return show("scan");
+  if (!sb) return show("scan"); // demo mode: skip real auth
+  if (mode === "signup") return fail(authErr, "Sign up is currently closed.");
   authErr.hidden = true;
   authOk.hidden = true;
-  if (authResendBtn) authResendBtn.hidden = true;
-  const email = $("#email").value.trim().toLowerCase();
+  const email = $("#email").value.trim();
   const password = $("#password").value;
-  const name = $("#name").value.trim();
 
   if (!/^\S+@\S+\.\S+$/.test(email)) return fail(authErr, "Please enter a real email address.");
-  if (mode !== "forgot" && password.length < 8) return fail(authErr, "Password needs at least 8 characters.");
+  if (password.length < 8) return fail(authErr, "Password needs at least 8 characters.");
 
   authBtn.disabled = true;
-  authBtn.textContent = mode === "signup"
-    ? "Creating account…"
-    : mode === "forgot"
-      ? "Sending reset link…"
-      : "Logging in…";
+  authBtn.textContent = "Logging in…";
   try {
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ action: mode, email, password, name })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (data.code === "unverified" && authResendBtn) authResendBtn.hidden = false;
-      throw new Error(data.error || "Something went wrong. Please try again.");
-    }
-    if (mode === "signup") {
-      authOk.textContent = data.message || "Check your email and click the link to confirm. Then come back and log in.";
-      authOk.hidden = false;
-      if (authResendBtn) authResendBtn.hidden = false;
-      $("#password").value = "";
-    } else if (mode === "forgot") {
-      authOk.textContent = data.message || "If an account exists for that email, we sent a password reset link.";
-      authOk.hidden = false;
-    } else {
-      authUser = data.user || { email };
-      if (data.supabaseSession && sb) {
-        await sb.auth.setSession(data.supabaseSession).catch(() => {});
-      }
-      onSession(session || (authUser ? { user: authUser } : null));
-    }
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
   } catch (err) {
     fail(authErr, friendly(err.message));
   } finally {
     authBtn.disabled = false;
-    authBtn.textContent = mode === "signup"
-      ? t("auth.submit_signup", "Create account")
-      : mode === "forgot"
-        ? t("auth.submit_forgot", "Send reset link")
-        : t("auth.submit_login", "Log in");
+    authBtn.textContent = "Log in";
   }
 });
 
-$("[data-signout]").addEventListener("click", async () => {
-  await fetch("/api/auth", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ action: "logout" })
-  }).catch(() => {});
-  await sb?.auth.signOut().catch(() => {});
-  authUser = null;
-  onSession(null);
-  setAuthMode("login");
-  show("auth");
-});
-$("[data-login]").addEventListener("click", () => { wantSave = false; setAuthMode("login"); show("auth"); });
+$("[data-signout]").addEventListener("click", () => sb?.auth.signOut());
+$("[data-login]").addEventListener("click", () => { wantSave = false; show("auth"); });
 $("[data-skip-auth]").addEventListener("click", () => show(last ? "results" : "scan"));
 
 let started = false;
 function onSession(s) {
-  session = s && s.access_token ? s : null;
-  const activeUser = session?.user || authUser;
-  $("[data-user]").hidden = !activeUser;
-  $("[data-login]").hidden = Boolean(activeUser);
-  $("[data-myrooms]").hidden = !session;
-  $("[data-save-cta]").hidden = Boolean(session) || !last;
+  session = s;
+  $("[data-user]").hidden = !s;
+  $("[data-login]").hidden = Boolean(s);
+  $("[data-myrooms]").hidden = !s;
+  $("[data-save-cta]").hidden = Boolean(s) || !last;
   if (SHARED && !started) { started = true; return; }
-  if (activeUser) {
-    $("[data-user-email]").textContent = activeUser.email;
-    if (wantSave && last && session) { wantSave = false; saveRoom(); show("results"); }
+  if (s) {
+    $("[data-user-email]").textContent = s.user.email;
+    if (wantSave && last) { wantSave = false; saveRoom(); show("results"); }
     else if (currentView() === "auth") show("scan");
   }
   started = true;
@@ -413,17 +308,6 @@ async function initAccount() {
     document.body.prepend(el("div", "demo-banner", "Demo mode: sample results, not real AI. Nothing is saved."));
     return;
   }
-  if (!IS_FILE) {
-    try {
-      const res = await fetch("/api/auth", { credentials: "same-origin" });
-      if (res.status === 404 && IS_LOCAL) {
-        localPreview = true;
-      } else if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        authUser = data.authenticated && data.user ? data.user : null;
-      }
-    } catch { /* ignore network errors during init */ }
-  }
   if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
     try {
       const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -435,10 +319,7 @@ async function initAccount() {
       console.error("Could not initialize account access.", error);
     }
   }
-  onSession(null);
-  if (!authUser) {
-    document.body.prepend(el("div", "demo-banner", "Free beta: sign in to save your rooms, or skip and try right away."));
-  }
+  document.body.prepend(el("div", "demo-banner", "Free beta: no account needed. Your photo is not saved."));
 }
 
 /* ---------- Photo ---------- */
@@ -544,7 +425,7 @@ const SAMPLES = {
 };
 
 let usingSample = false; // demo "after" picture only matches the sample room photo
-let lastSkipped = null, lastItemsFilter = "all", afterSrc = "", afterTimer = 0; // state kept across a language switch
+let lastSkipped = null, lastItemsFilter = "all", afterSrc = "", afterTimer = 0, afterRequest = 0;
 async function loadSampleRoom(key) {
   const s = SAMPLES[key];
   if (!s) return;
@@ -613,6 +494,48 @@ const setCountry = () => {
 };
 countrySel.addEventListener("change", setCountry);
 setCountry();
+
+// Type-to-search for country and currency. The <select>s stay as the real form fields (hidden);
+// people type "aze", "baku" or "azn" and pick from a short list instead of scrolling 100 options.
+function searchable(sel, label, extra = () => "") {
+  const dl = document.createElement("datalist");
+  dl.id = `${sel.id}-list`;
+  const input = document.createElement("input");
+  Object.assign(input, { type: "text", autocomplete: "off", spellcheck: false, placeholder: "Type to search…" });
+  input.setAttribute("list", dl.id);
+  input.setAttribute("aria-label", label);
+  const sync = () => { input.value = sel.selectedOptions[0]?.textContent || ""; input.setCustomValidity(""); };
+  dl.append(...[...sel.options].map(o => new Option(o.textContent)));
+  const pick = () => {
+    const norm = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ı/g, "i");
+    const q = norm(input.value.trim());
+    if (!q) return sync();
+    const opts = [...sel.options];
+    const name = o => norm(o.textContent);
+    const hit = opts.find(o => name(o) === q) || opts.find(o => norm(o.value) === q)
+      || opts.find(o => name(o).startsWith(q)) || opts.find(o => norm(`${o.textContent} ${extra(o.value)}`).includes(q));
+    if (hit) {
+      if (sel.value !== hit.value) { sel.value = hit.value; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      sync();
+    } else {
+      input.setCustomValidity("Pick one from the list.");
+    }
+  };
+  input.addEventListener("focus", () => { sync(); input.select(); });
+  input.addEventListener("change", pick);
+  input.addEventListener("blur", pick);
+  sel.addEventListener("change", sync);
+  sel.hidden = true;
+  sel.tabIndex = -1;
+  sel.after(input, dl);
+  const lab = document.querySelector(`label[for="${sel.id}"]`);
+  if (lab) { input.id = `${sel.id}-search`; lab.htmlFor = input.id; }
+  sync();
+  return sync;
+}
+const syncCur = searchable($("#cur"), "Currency");
+searchable(countrySel, "Country", code => `${code} ${CITY[code] || ""} ${CUR[code] || ""}`);
+countrySel.addEventListener("change", syncCur); // the country sets its currency
 
 /* ---------- Room dimension hints ---------- */
 {
@@ -724,9 +647,53 @@ function savedRoomTotal(room) {
     .reduce((total, item) => total + (Number(item.price) || 0), 0);
 }
 
-function remainingForItem(data, req, index) {
-  const spent = data.items.reduce((sum, it, i) => i === index ? sum : sum + (Number(it.price) || 0), 0);
-  return Math.round((req.budgetMax - spent) * 1000) / 1000;
+function planTotal(data, skipped, exclude = -1) {
+  return data.items.reduce((sum, item, i) => i === exclude || skipped.has(i) ? sum : sum + Math.round((Number(item.price) || 0) * 1000), 0) / 1000;
+}
+
+function swapCost(data, index, price) {
+  const skipped = lastSkipped || new Set();
+  const oldPrice = Number(data.items[index].price) || 0;
+  const delta = skipped.has(index) ? 0 : Math.round((price - oldPrice) * 1000) / 1000;
+  const total = Math.round((planTotal(data, skipped, index) + (skipped.has(index) ? 0 : price)) * 1000) / 1000;
+  return { delta, total };
+}
+
+function refreshSwapChoice(card, data, req) {
+  const index = Number(card.dataset.swapIndex);
+  if (!data.items[index]) return;
+  const { delta, total } = swapCost(data, index, Number(card.dataset.swapPrice));
+  const difference = lastSkipped?.has(index) ? "Item skipped" : delta < 0
+    ? `Save ${money(-delta, req.currency)}`
+    : delta > 0 ? `${money(delta, req.currency)} more` : "Same price";
+  card.querySelector(".swap__impact").textContent = `${difference} · New total ${money(total, req.currency)}`;
+  const button = card.querySelector("button");
+  button.disabled = total > req.budgetMax;
+  button.textContent = button.disabled ? "Over budget" : t("res.use_this", "Use this");
+}
+
+function addSwapChoice(card, index, price, data, req) {
+  card.dataset.swapIndex = index;
+  card.dataset.swapPrice = price;
+  refreshSwapChoice(card, data, req);
+}
+
+function fitLabel(item, product = item.product) {
+  const width = Number(product?.widthCm) || 0;
+  const depth = Number(product?.depthCm) || 0;
+  const maxWidth = Number(item.spaceCm?.width) || 0;
+  const maxDepth = Number(item.spaceCm?.depth) || 0;
+  const tooLarge = (maxWidth > 0 && width > maxWidth) || (maxDepth > 0 && depth > maxDepth);
+  let label = "Dimensions missing";
+  if (tooLarge) label = "Too large for estimated space";
+  else if (width > 0 && depth > 0) label = maxWidth > 0 && maxDepth > 0 ? "Likely fits" : "Available space unknown";
+  const dimensions = (w, d) => [w > 0 && `${w} cm wide`, d > 0 && `${d} cm deep`].filter(Boolean).join(" × ");
+  const details = [dimensions(width, depth) || product?.sizeText || (product === item.product && item.size),
+    dimensions(maxWidth, maxDepth) && `Estimated space: ${dimensions(maxWidth, maxDepth)}`].filter(Boolean);
+  const row = el("p", "item__fit" + (tooLarge ? " is-warn" : ""));
+  row.append(el("b", "", label));
+  if (details.length) row.append(document.createTextNode(` · ${details.join(" · ")}`));
+  return row;
 }
 
 function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
@@ -742,6 +709,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   const removed = data.items.length - items.length;
   if (removed) data = { ...data, items, currencyOmissions: removed };
   const samePlan = Boolean(keepPlace && last && last.data === data);
+  if (!samePlan) storesFilterKind = "";
   last = { data, req };
   const cur = req.currency;
   $("[data-save-cta]").hidden = !sb || Boolean(session) || saved;
@@ -757,8 +725,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   const bar = $("[data-total-bar]");
   bar.style.width = "0%";
   const updateTotal = () => {
-    const units = data.items.reduce((sum, it, i) => sum + (skipped.has(i) ? 0 : Math.round((Number(it.price) || 0) * 1000)), 0);
-    const total = units / 1000;
+    const total = planTotal(data, skipped);
     $("[data-total]").textContent = money(total, cur);
     bar.classList.toggle("is-over", total > req.budgetMax);
     requestAnimationFrame(() => (bar.style.width = Math.min(100, (total / (req.budgetMax || 1)) * 100) + "%"));
@@ -771,6 +738,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
     if (data.omittedItems) notes.push(`Items omitted because no priced option fit: ${data.omittedItems}.`);
     if (data.currencyOmissions) notes.push(`Items omitted due to a different currency: ${data.currencyOmissions}.`);
     $("[data-total-note]").textContent = notes.join(" ");
+    document.querySelectorAll("[data-swap-index]").forEach(card => refreshSwapChoice(card, data, req));
 
     // Category breakdown
     const catMap = {};
@@ -801,13 +769,15 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   const inst = $("[data-installer]");
   inst.replaceChildren();
   const k = el("p", "kicker", t("res.installer_title", "Who can install it"));
-  const instType = data.installer?.type || t("res.no_installer", "No installer needed");
+  const installer = data.installer;
+  const needsInstaller = installer?.type && !/^none$/i.test(installer.type.trim());
+  const instType = needsInstaller ? installer.type : t("res.no_installer", "No installer needed");
   const tEl = el("p", "summary", instType);
-  const n = el("p", "", data.installer?.why || "");
-  inst.append(k, tEl, n);
-  if (data.installer?.url) {
-    const a = el("a", "inst-link", `${t("res.find_installers", "Find installers near")} ${req.city} →`);
-    a.href = data.installer.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  inst.append(k, tEl);
+  if (installer?.why) inst.append(el("p", "", installer.why));
+  if (needsInstaller && /^https:\/\//i.test(installer.url || "")) {
+    const a = link(`${t("res.find_installers", "Find installers near")} ${req.city} →`, installer.url);
+    a.className = "inst-link";
     inst.append(a);
   }
 
@@ -963,13 +933,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
       });
       body.append(toggle, specsDiv);
     }
-    if (it.size || it.fit) {
-      const f = el("p", "item__fit" + (it.fits === false ? " is-warn" : ""));
-      if (it.size) f.append(el("b", "", `${t("res.size", "Size")}: ${it.size}`));
-      if (it.size && it.fit) f.append(document.createTextNode(" · "));
-      if (it.fit) f.append(document.createTextNode(it.fit));
-      body.append(f);
-    }
+    body.append(fitLabel(it));
     if (it.shops?.length) {
       const sp = el("p", "item__shops");
       sp.append(el("b", "", `${t("res.in_city", "In")} ${req.city}: `));
@@ -1003,19 +967,19 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
       li.classList.toggle("is-skipped", cb.checked);
       room3d?.setOff(i, cb.checked);
       updateTotal();
+      afterSrc = "";
+      setupAfter(req, { autoRun: false });
     });
     skip.append(cb, document.createTextNode(" " + t("res.skip_item", "I already have this / skip")));
     body.append(skip);
     const swap = el("button", "item__3d", t("res.swap", "Swap"));
     swap.type = "button";
     swap.addEventListener("click", () => swapItem(i, li, swap));
-    const see = el("button", "item__3d", t("res.see_3d", "See on plan"));
+    const see = el("button", "item__3d", "See in 2D");
     see.type = "button";
     see.addEventListener("click", () => {
       const stage = $("[data-room3d]");
-      if (room3d?.getCameraView?.() !== "top") {
-        room3d?.setCameraView("top");
-      }
+      room3d?.setCameraView?.("top");
       const bareBtn = stage?.querySelector("[data-bare]");
       if (bareBtn?.classList.contains("is-active")) {
         room3d?.toggleBare(false);
@@ -1047,13 +1011,11 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
         }
         const cardBody = el("div", "item__alt-card-body");
         cardBody.append(el("b", "", alt.title || "Alternative"));
-        cardBody.append(el("span", "", money(alt.price || 0, cur)));
+        cardBody.append(el("span", "", money(alt.price || 0, cur)), fitLabel(it, alt), el("small", "swap__impact"));
         const useBtn = el("button", "item__alt-use", t("res.use_this", "Use this"));
         useBtn.type = "button";
-        useBtn.disabled = alt.price > remainingForItem(data, req, i);
-        if (useBtn.disabled) useBtn.textContent = "Over budget";
         useBtn.addEventListener("click", () => {
-          if (last?.data !== data || alt.price > remainingForItem(data, req, i)) return;
+          if (last?.data !== data || swapCost(data, i, alt.price).total > req.budgetMax) return;
           afterSrc = ""; // the AI room photo no longer matches the plan
           data.items[i] = {
             ...it,
@@ -1071,6 +1033,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
         });
         cardBody.append(useBtn);
         card.append(cardBody);
+        addSwapChoice(card, i, alt.price, data, req);
         altRow.append(card);
       });
       altWrap.append(altRow);
@@ -1104,7 +1067,7 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   });
   $("[data-palette]").hidden = !pal.length;
 
-  // 2D plan view (no 3D)
+  // 3D view of the plan
   const stage = $("[data-room3d]");
   stage.hidden = false;
   // Show loading indicator while room3d.js loads
@@ -1124,40 +1087,40 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   const tones = [...stage.querySelectorAll("[data-tone]")];
   stage.querySelector('[data-tone="plan"]').hidden = !planTone;
   const rotBtn = stage.querySelector("[data-rotate]");
-  const lightBtn = stage.querySelector("[data-light-mode]");
   const dimsBtn = stage.querySelector("[data-dims]");
   const bareBtn = stage.querySelector("[data-bare]");
   const fsBtn = stage.querySelector("[data-fullscreen]");
   const floorBtns = [...stage.querySelectorAll("[data-floor]")];
   const camBtns = [...stage.querySelectorAll("[data-cam]")];
 
-  // Reset 3D toolbar button states for the new room scene
+  if (!samePlan) viewPrefs = { tone: null, floor: "oak", dims: false };
+
+  // Toolbar button states (preserved across swaps on the same plan)
   camBtns.forEach(x => x.classList.toggle("is-on", x.dataset.cam === "top"));
-  floorBtns.forEach(x => x.classList.toggle("is-on", x.dataset.floor === "oak"));
-  if (lightBtn) {
-    lightBtn.dataset.lightMode = "day";
-    lightBtn.textContent = t("d3.day", "☀️ Day");
-  }
+  floorBtns.forEach(x => x.classList.toggle("is-on", x.dataset.floor === viewPrefs.floor));
   if (dimsBtn) {
-    dimsBtn.classList.remove("is-active");
-    dimsBtn.setAttribute("aria-pressed", "false");
+    dimsBtn.classList.toggle("is-active", viewPrefs.dims);
+    dimsBtn.setAttribute("aria-pressed", String(viewPrefs.dims));
   }
   if (bareBtn) {
     bareBtn.classList.remove("is-active");
     bareBtn.setAttribute("aria-pressed", "false");
   }
 
-  import("./room3d.js")
+  import("./plan2d.js")
     .then(m => {
       loader.hidden = true;
       const toneOf = t => (t === "plan" ? planTone : m.TONES[t]);
       const setTone = t => {
-        room3d?.setWalls(...toneOf(t));
-        tones.forEach(b => { b.classList.toggle("is-on", b.dataset.tone === t); b.setAttribute("aria-pressed", b.dataset.tone === t); });
+        const key = t === "plan" && !planTone ? "light" : t;
+        viewPrefs.tone = key;
+        room3d?.setWalls(...toneOf(key));
+        tones.forEach(b => { b.classList.toggle("is-on", b.dataset.tone === key); b.setAttribute("aria-pressed", b.dataset.tone === key); });
       };
       tones.forEach(b => (b.onclick = () => setTone(b.dataset.tone)));
 
       floorBtns.forEach(b => (b.onclick = () => {
+        viewPrefs.floor = b.dataset.floor;
         room3d?.setFloor(b.dataset.floor);
         floorBtns.forEach(x => x.classList.toggle("is-on", x === b));
       }));
@@ -1166,16 +1129,6 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
         room3d?.setCameraView(b.dataset.cam);
         camBtns.forEach(x => x.classList.toggle("is-on", x === b));
       }));
-
-      if (lightBtn) {
-        lightBtn.onclick = () => {
-          const isNight = lightBtn.dataset.lightMode === "night";
-          const next = isNight ? "day" : "night";
-          lightBtn.dataset.lightMode = next;
-          lightBtn.textContent = next === "night" ? t("d3.night", "🌙 Night") : t("d3.day", "☀️ Day");
-          room3d?.setLighting(next);
-        };
-      }
 
       if (rotBtn) rotBtn.onclick = () => room3d?.rotateSelected();
       if (fsBtn) {
@@ -1187,8 +1140,9 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
       if (dimsBtn) {
         dimsBtn.onclick = () => {
           const on = room3d?.toggleDimensions();
-          dimsBtn.classList.toggle("is-active", Boolean(on));
-          dimsBtn.setAttribute("aria-pressed", String(Boolean(on)));
+          viewPrefs.dims = Boolean(on);
+          dimsBtn.classList.toggle("is-active", viewPrefs.dims);
+          dimsBtn.setAttribute("aria-pressed", String(viewPrefs.dims));
         };
       }
       if (bareBtn) {
@@ -1210,39 +1164,24 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
           list.querySelectorAll(".item").forEach(x => x.classList.toggle("is-sel", +x.dataset.i === i));
         }
       });
-      setTone(planTone ? "plan" : "light");
+      setTone(viewPrefs.tone || (planTone ? "plan" : "light"));
+      if (viewPrefs.floor !== "oak") room3d.setFloor(viewPrefs.floor);
+      if (viewPrefs.dims) room3d.toggleDimensions();
+      room3d.setCameraView("top");
       skipped.forEach(i => room3d.setOff(i, true));
-      room3d.setCameraView?.("top"); // 2D plan only, no 3D models
-      if ((DEMO || localPreview) && !usingSample && photo?.dataUrl && !afterSrc) {
-        clearTimeout(afterTimer);
-        afterTimer = setTimeout(() => {
-          const cmp = $("[data-after-cmp]");
-          if (!room3d || afterSrc || !cmp?.hidden) return;
-          const cap = cmp.querySelector("figcaption");
-          if (cap) cap.textContent = t("res.local_preview", "Local preview without AI key: slide to compare your photo with the plan. Deploy on Vercel with OPENAI_API_KEY to edit your actual photo.");
-          const snap = room3d.snapshot(`${req.room} in ${req.city}`, $("[data-total]")?.textContent || "");
-          $("[data-after-img]").src = snap;
-          afterSrc = snap;
-          $("[data-after-range]").value = "50";
-          $("[data-after-top]").style.clipPath = "inset(0 0 0 50%)";
-          cmp.style.setProperty("--x", "50%");
-          cmp.hidden = false;
-          $("[data-after-btn]").hidden = true;
-        }, 1200);
-      }
     })
     .catch(err => {
-      console.error("Plan view failed:", err);
+      console.error("3D view failed:", err);
       loader.hidden = true;
       stage.querySelector("[data-room-note]").textContent = IS_FILE
         ? "To see the plan, open the demo through the local preview server."
-        : t("d3.no_webgl", "Could not show the plan in this browser (WebGL or Three.js CDN unavailable).");
+        : t("d3.no_webgl", "Could not show the plan in this browser.");
     });
 
   $("[data-move]")?.setAttribute("aria-pressed", "false");
   $("[data-reset]").hidden = true;
   if (rotBtn) rotBtn.hidden = true;
-  $("[data-room-note]").textContent = t("d3.note", "2D plan of your room · Tap a price for details · Move items to rearrange · Scroll to zoom");
+  $("[data-room-note]").textContent = "2D floor plan of your room. Tap a price to see details.";
 
   // Ask box: start fresh for each new plan (but keep the chat when only the language changed)
   if (!samePlan) $("[data-ask-log]").replaceChildren();
@@ -1251,71 +1190,10 @@ function renderResults(data, req, { keepPlace = false, saved = false } = {}) {
   renderStores(data, req);
   $("[data-aff]").hidden = !data.affiliate;
   setupAfter(req);
-  if (samePlan && afterSrc) { $("[data-after-img]").src = afterSrc; $("[data-after-cmp]").hidden = false; $("[data-after-btn]").hidden = true; } // keep the paid AI photo
   $("[data-share-note]").textContent = "";
 
   show("results");
   if (!keepPlace) window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-/* ---------- real 3D models (Tripo image-to-3D), swapped into the box slots ---------- */
-let model3dRun = 0;
-const MODEL3D_MAX = 8;          // at most 8 new models per scan
-const MODEL3D_CONC = 3;         // requests in flight at once
-const MODEL3D_TIMEOUT = 180000; // poll for at most 3 minutes, then keep the box
-
-function startModel3d(items) {
-  const run = ++model3dRun;     // a newer render cancels the previous run's polling
-  if (DEMO || localPreview || last?.data.sample) return;
-  const queue = [];
-  items.slice(0, MODEL3D_MAX).forEach((it, i) => {
-    const imageUrl = it.real && (it.product?.image || (/^https:\/\//i.test(it.photo?.url || "") ? it.photo.url : "")) || "";
-    if (imageUrl) queue.push({ i, imageUrl, dot: modelDot(i) });
-  });
-  let inFlight = 0;
-  const pump = () => {
-    if (run !== model3dRun) return;
-    while (inFlight < MODEL3D_CONC && queue.length) {
-      const j = queue.shift();
-      inFlight++;
-      runModelJob(j, run).finally(() => { inFlight--; pump(); });
-    }
-  };
-  pump();
-}
-
-// small "3D loading" marker on the item, removed when the model arrives or gives up
-function modelDot(i) {
-  const acts = document.querySelector(`.item[data-i="${i}"] .item__acts`);
-  if (!acts) return null;
-  const d = el("span", "item__3d-dot", "3D…");
-  d.title = "Real 3D model of this product is loading";
-  d.style.cssText = "font-size:11px;color:#4A5A3C;border:1px solid #4A5A3C;border-radius:4px;padding:1px 6px;align-self:center;";
-  acts.prepend(d);
-  return d;
-}
-
-const sleepMs = ms => new Promise(r => setTimeout(r, ms));
-
-async function runModelJob(j, run) {
-  try {
-    let d = await fetch("/api/model3d", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ imageUrl: j.imageUrl })
-    }).then(r => r.json()).catch(() => null);
-    const deadline = Date.now() + MODEL3D_TIMEOUT;
-    while (d && d.status === "pending" && d.productKey && Date.now() < deadline && run === model3dRun) {
-      await sleepMs(5000);
-      d = await fetch(`/api/model3d?key=${encodeURIComponent(d.productKey)}`)
-        .then(r => r.json()).catch(() => null);
-    }
-    if (run !== model3dRun) return;
-    j.dot?.remove();
-    if (d && d.status === "ready" && /^https:\/\//i.test(d.glbUrl || "")) room3d?.upgradeItem(j.i, d.glbUrl);
-  } catch {
-    j.dot?.remove(); // any failure: the box stays
-  }
 }
 
 /* ---------- where to buy: shop cards ---------- */
@@ -1338,14 +1216,17 @@ function renderStores(data, req) {
   }
   filtersWrap.replaceChildren();
   const kinds = [...new Set(stores.map(s => s.kind || "store"))];
-  const allChip = el("button", "stores__chip" + (!storesFilterKind ? " is-on" : ""), "All");
-  allChip.type = "button";
-  allChip.addEventListener("click", () => { storesFilterKind = ""; renderStores(data, req); });
-  filtersWrap.append(allChip);
-  kinds.forEach(k => {
-    const chip = el("button", "stores__chip" + (storesFilterKind === k ? " is-on" : ""), KIND[k] || k);
+  if (!kinds.includes(storesFilterKind)) storesFilterKind = "";
+  ["", ...kinds].forEach(kind => {
+    const active = storesFilterKind === kind;
+    const chip = el("button", "stores__chip" + (active ? " is-on" : ""), kind ? KIND[kind] || kind : "All");
     chip.type = "button";
-    chip.addEventListener("click", () => { storesFilterKind = k; renderStores(data, req); });
+    chip.setAttribute("aria-pressed", String(active));
+    chip.addEventListener("click", () => {
+      storesFilterKind = kind;
+      renderStores(data, req);
+      filtersWrap.querySelector('[aria-pressed="true"]')?.focus();
+    });
     filtersWrap.append(chip);
   });
   const filtered = storesFilterKind ? stores.filter(s => (s.kind || "store") === storesFilterKind) : stores;
@@ -1369,74 +1250,18 @@ function renderStores(data, req) {
 }
 
 /* ---------- AI "after" photo of the user's own room ---------- */
-function setupAfter(req) {
+function setupAfter() {
   clearTimeout(afterTimer);
+  ++afterRequest;
   const box = $("[data-after]");
   const cmp = $("[data-after-cmp]");
   const err = $("[data-after-error]");
   const btn = $("[data-after-btn]");
-  const beforeSrc = photo?.dataUrl || (DEMO || localPreview ? "images/hero-before.jpg" : "");
-  box.hidden = !beforeSrc;
-  cmp.hidden = true; err.hidden = true;
-  btn.hidden = false; btn.disabled = false; btn.textContent = t("res.after_btn", "Make my room photo");
-  if (!beforeSrc) return;
-  $("[data-after-before]").src = beforeSrc;
-  const showCmp = (src, caption) => {
-    $("[data-after-img]").src = src;
-    afterSrc = src;
-    const cap = cmp.querySelector("figcaption");
-    if (cap && caption) cap.textContent = caption;
-    $("[data-after-range]").value = "50";
-    $("[data-after-top]").style.clipPath = "inset(0 0 0 50%)";
-    cmp.style.setProperty("--x", "50%");
-    cmp.hidden = false;
-    btn.hidden = true;
-  };
-  // In sample preview mode, immediately reveal the combined Before / After room makeover slider
-  if ((DEMO || localPreview) && usingSample) {
-    showCmp("images/hero-after.jpg");
-  }
-  btn.onclick = async () => {
-    err.hidden = true;
-    btn.disabled = true; btn.textContent = "Making your room photo…";
-    try {
-      let src, cap = "";
-      const fallbackAfter = () => {
-        if (!usingSample && photo?.dataUrl && room3d) {
-          cap = t("res.local_preview", "Local preview without AI key: slide to compare your photo with the plan. Deploy on Vercel with OPENAI_API_KEY to edit your actual photo.");
-          return room3d.snapshot(`${req.room} in ${req.city}`, $("[data-total]")?.textContent || "");
-        }
-        return "images/hero-after.jpg";
-      };
-      if (DEMO || localPreview) {
-        await new Promise(r => setTimeout(r, 900));
-        src = fallbackAfter();
-      } else {
-        const { data } = last;
-        const res = await fetch("/api/after", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            image: photo.base64, mime: photo.mime, style: req.style, keep: req.keep,
-            palette: data.palette || [],
-            items: data.items.filter((_, i) => !$(`.item[data-i="${i}"]`)?.classList.contains("is-skipped")).map(({ name, placement }) => ({ name, placement }))
-          })
-        });
-        const j = await res.json().catch(() => ({}));
-        if (IS_LOCAL && res.status === 404 && !j.error) {
-          localPreview = true;
-          src = fallbackAfter();
-        } else {
-          if (!res.ok) throw new Error(j.error || `Something went wrong (${res.status}).`);
-          src = j.image;
-        }
-      }
-      showCmp(src, cap);
-    } catch (e) {
-      fail(err, e.message);
-      btn.disabled = false; btn.textContent = "Try again";
-    }
-  };
+  if (box) box.hidden = true;
+  if (cmp) cmp.hidden = true;
+  if (err) err.hidden = true;
+  if (btn) btn.hidden = true;
+  return;
 }
 $("[data-after-range]").addEventListener("input", e => {
   $("[data-after-top]").style.clipPath = `inset(0 0 0 ${e.target.value}%)`;
@@ -1525,28 +1350,29 @@ async function swapItem(i, li, btn) {
           others: data.items.filter((_, k) => k !== i).map(x => x.name),
           country: req.country, countryName: req.countryName, city: req.city, currency: req.currency,
           lang: getLang(),
-          style: req.style, room: req.room, buyFrom: req.buyFrom, budgetLeft: remainingForItem(data, req, i) - it.price
+          style: req.style, room: req.room, buyFrom: req.buyFrom,
+          budgetLeft: req.budgetMax - (lastSkipped?.has(i) ? 0 : planTotal(data, lastSkipped, i)) - it.price
         })
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || `Something went wrong (${res.status}).`);
       options = j.options;
     }
-    options = options.filter(o => o.price > 0 && o.price <= remainingForItem(data, req, i));
+    options = options.filter(o => o.price > 0);
     if (!options.length) throw new Error("No alternatives fit the remaining budget.");
     box.replaceChildren(el("p", "swap__title", "Other choices"));
     options.forEach(o => {
       const card = el("div", "swap__opt");
       const txt = el("div");
-      txt.append(el("b", "", o.name), el("p", "", o.why || ""));
+      txt.append(el("b", "", o.name), el("p", "", o.why || ""), el("p", "swap__impact"));
       const right = el("div", "swap__right");
       right.append(el("span", "item__price", money(o.price, req.currency)));
       const use = el("button", "btn btn--sm swap__use", "Use this");
       use.type = "button";
       use.addEventListener("click", () => {
-        if (last?.data !== data || o.price > remainingForItem(data, req, i)) return;
+        if (last?.data !== data || swapCost(data, i, o.price).total > req.budgetMax) return;
         afterSrc = ""; // the AI room photo no longer matches the plan
-        data.items[i] = { ...o, photo: null };
+        data.items[i] = { ...o, spaceCm: o.placement === it.placement ? it.spaceCm : undefined, photo: null };
         const y = li.getBoundingClientRect().top;
         renderResults(data, req, { keepPlace: true });
         const nli = $(`.item[data-i="${i}"]`);
@@ -1554,6 +1380,7 @@ async function swapItem(i, li, btn) {
       });
       right.append(use);
       card.append(txt, right);
+      addSwapChoice(card, i, o.price, data, req);
       box.append(card);
     });
     const close = el("button", "link swap__close", "Keep the first one");
@@ -1575,7 +1402,7 @@ moveBtn.addEventListener("click", () => {
   room3d?.setMoveMode(on);
   $("[data-room-note]").textContent = on
     ? "Drag furniture across the floor. Or tap a price, then use the arrow keys."
-    : t("d3.note", "2D plan of your room · Tap a price for details · Move items to rearrange · Scroll to zoom");
+    : t("d3.note", "Drag a piece to move it · Press R to rotate");
 });
 $("[data-reset]").addEventListener("click", () => { room3d?.resetLayout(); $("[data-reset]").hidden = true; });
 
@@ -1919,6 +1746,7 @@ function sample(req) {
   let runningWeight = 0;
   let allocated = 0;
   const photos = DEMO_ROOM_PHOTOS[roomKey] || DEMO_ROOM_PHOTOS.living;
+  const sampleSpace = { bedroom: { width: 190, depth: 230 }, office: { width: 155, depth: 80 }, living: { width: 240, depth: 100 } };
   const items = PLANS[roomKey].map(([name, category, why, placement, f, sizeText], i) => {
     const shop = demoShops(req, category)[0] || "Furniture stores";
     const imgUrl = photos[i] || null;
@@ -1926,7 +1754,11 @@ function sample(req) {
     const next = Math.round(target * runningWeight / weights);
     const price = (next - allocated) / 1000;
     allocated = next;
-    const dp = { title: name, shop, url: `https://www.google.com/search?q=${q(name + " " + req.city)}`, price, currency: req.currency, sizeText, image: imgUrl };
+    const size = sizeText.match(/^(\d+) × (\d+) cm$/);
+    const dp = {
+      title: name, shop, url: `https://www.google.com/search?q=${q(name + " " + req.city)}`, price,
+      currency: req.currency, sizeText, image: imgUrl, widthCm: Number(size?.[1]) || null, depthCm: Number(size?.[2]) || null
+    };
     return {
       name: dp.title,
       category, why, placement,
@@ -1935,7 +1767,8 @@ function sample(req) {
       product: dp,
       alternatives: i < 3 ? [{ ...dp, title: `Alternative: ${name}`, price: Math.round(price * 850) / 1000 }] : [],
       links: links(name),
-      ...(req.roomW && dp.sizeText ? { size: dp.sizeText, fit: "Sample: on the live site the AI checks the walkway in your room.", fits: true } : {}),
+      size: dp.sizeText,
+      spaceCm: i === 0 ? sampleSpace[roomKey] : undefined,
       photo: dp.image ? { url: dp.image, by: dp.shop, byUrl: dp.url, siteUrl: dp.url } : null,
       shops: demoShops(req, category).map(n => ({ name: n, url: `https://www.google.com/search?q=${q(n + " " + name + " " + req.city)}`, map: `https://www.google.com/maps/search/${q(n + " " + req.city)}` }))
     };

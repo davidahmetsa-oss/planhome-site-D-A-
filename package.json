@@ -2,8 +2,9 @@
   "name": "planhome-co",
   "version": "1.0.0",
   "private": true,
-  "description": "PlanHome.co — AI room planner with real 3D product models",
+  "description": "PlanHome.co \u2014 AI room planner: 2D floor plan, AI room photo, real prices",
   "dependencies": {
-    "@vercel/blob": "^2.0.0"
+    "@vercel/blob": "^2.0.0",
+    "sharp": "^0.35.6"
   }
 }

@@ -17,10 +17,6 @@
     },
     "api/auth.js": {
       "maxDuration": 15
-    },
-    "api/model3d.js": {
-      "maxDuration": 60,
-      "memory": 1024
     }
   },
   "headers": [

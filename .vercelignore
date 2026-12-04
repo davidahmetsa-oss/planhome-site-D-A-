@@ -1,0 +1,12 @@
+# Not part of the live site
+room3d.js
+build3d.js
+api/model3d.js
+api/login.js
+.env
+.env.local
+.env.*
+test-*.js
+start-local.bat
+scripts/
+README.txt
